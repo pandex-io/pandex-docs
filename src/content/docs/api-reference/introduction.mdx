@@ -3,21 +3,29 @@ title: "Introduction"
 description: "The HTTP API: six operations under /v1, the same as the tools of the MCP server."
 ---
 
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+
 ```text
 https://api.pandex.io/v1
 ```
 
 Arguments go in a JSON body (`POST`), except `GET /v1/sources`, which takes a query string. `search` also takes `GET` with its arguments as a query string. Every operation has the arguments of the MCP tool of the same name.
 
-<CodeGroup>
-```bash curl
+<Tabs>
+<TabItem label="curl">
+
+```bash
 curl -s https://api.pandex.io/v1/search \
   -H "Authorization: Bearer YOUR_KEY" \
   -H "content-type: application/json" \
   -d '{"query": "right to erasure personal data", "jurisdiction": "eu", "limit": 3}'
 ```
 
-```javascript JavaScript
+</TabItem>
+<TabItem label="JavaScript">
+
+```javascript
 const res = await fetch("https://api.pandex.io/v1/search", {
   method: "POST",
   headers: { "content-type": "application/json", authorization: "Bearer YOUR_KEY" },
@@ -27,7 +35,10 @@ if (!res.ok) throw new Error((await res.json()).error);
 const { hits } = await res.json();
 ```
 
-```python Python
+</TabItem>
+<TabItem label="Python">
+
+```python
 import requests
 
 res = requests.post(
@@ -38,18 +49,20 @@ res = requests.post(
 res.raise_for_status()
 hits = res.json()["hits"]
 ```
-</CodeGroup>
+
+</TabItem>
+</Tabs>
 
 ## Operations
 
 | Operation | What it does |
 |---|---|
-| [`POST /v1/search`](/api-reference/search) | Find passages of legislation and decisions. |
-| [`POST /v1/document`](/api-reference/document) | Read a document or one article, also on a past day. |
-| [`POST /v1/outline`](/api-reference/outline) | The structure of a law. |
-| [`POST /v1/citations`](/api-reference/citations) | What cites a text, and what it cites. |
-| [`POST /v1/changes`](/api-reference/changes) | What changed in a law, a source or a country. |
-| [`GET /v1/sources`](/api-reference/sources) | What is held. |
+| [`POST /v1/search`](/api/operations/search/) | Find passages of legislation and decisions. |
+| [`POST /v1/document`](/api/operations/get_document/) | Read a document or one article, also on a past day. |
+| [`POST /v1/outline`](/api/operations/get_outline/) | The structure of a law. |
+| [`POST /v1/citations`](/api/operations/get_citations/) | What cites a text, and what it cites. |
+| [`POST /v1/changes`](/api/operations/get_changes/) | What changed in a law, a source or a country. |
+| [`GET /v1/sources`](/api/operations/list_sources/) | What is held. |
 
 ## Formats
 

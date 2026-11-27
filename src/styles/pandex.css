@@ -1,0 +1,11 @@
+/* The blue of Pandex as Starlight's accent, in light and dark. */
+:root {
+  --sl-color-accent-low: #0b2350;
+  --sl-color-accent: #2f6fd6;
+  --sl-color-accent-high: #c9dcff;
+}
+:root[data-theme="light"] {
+  --sl-color-accent-low: #d6e4fb;
+  --sl-color-accent: #044ab3;
+  --sl-color-accent-high: #032d6c;
+}

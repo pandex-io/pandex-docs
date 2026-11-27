@@ -3,19 +3,29 @@ title: "Read the law on a past day"
 description: "An article as it stood on a given day, and the periods of all its versions."
 ---
 
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+
 Legislation changes. When the facts of a case lie in the past, the wording that matters is the one in force then. `get_document` takes `at` for that day, and `history` for the periods of every version.
 
-<CodeGroup>
-```bash HTTP
+<Tabs>
+<TabItem label="HTTP">
+
+```bash
 curl -s "https://api.pandex.io/v1/document?format=text" \
   -H "content-type: application/json" \
   -d '{"id": "BW 7", "element": "7:668a", "at": "2010-01-01", "history": true}'
 ```
 
-```json MCP
+</TabItem>
+<TabItem label="MCP">
+
+```json
 { "name": "get_document", "arguments": { "id": "BW 7", "element": "7:668a", "at": "2010-01-01", "history": true } }
 ```
-</CodeGroup>
+
+</TabItem>
+</Tabs>
 
 The answer gives the wording of article 7:668a of the Dutch Civil Code in force on 1 January 2010, the period it was in force (2002-04-01 to 2010-07-09), and the periods of the versions after it.
 

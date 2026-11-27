@@ -1,25 +1,19 @@
 ---
-title: "Pandex"
+title: "Introduction"
 description: "Official legislation and court decisions for AI agents, over MCP and a REST API."
-mode: "wide"
 ---
+
+import { CardGrid, LinkCard } from "@astrojs/starlight/components";
+
 
 Pandex serves the law as its publishers publish it: legislation with every past version, and the decisions of the courts, read straight from the official sources. Your agent searches it, reads an article as it stood on any day, and follows what cites it, through one MCP server or one HTTP API.
 
-<CardGroup cols={2}>
-  <Card title="Quickstart" icon="rocket" href="/quickstart">
-    Connect an agent in one line, no key needed.
-  </Card>
-  <Card title="MCP server" icon="plug" href="/mcp/connect">
-    Claude, Cursor, VS Code, Windsurf, Zed and any MCP client.
-  </Card>
-  <Card title="API reference" icon="code" href="/api-reference/introduction">
-    Six operations under `/v1`, JSON or text.
-  </Card>
-  <Card title="Coverage" icon="globe" href="https://www.pandex.io/coverage">
-    Every source we hold, country by country, and what is missing.
-  </Card>
-</CardGroup>
+<CardGrid>
+  <LinkCard title="Quickstart" href="/quickstart" description="Connect an agent in one line, no key needed." />
+  <LinkCard title="MCP server" href="/mcp/connect" description="Claude, Cursor, VS Code, Windsurf, Zed and any MCP client." />
+  <LinkCard title="API reference" href="/api-reference/introduction/" description="Six operations under /v1, JSON or text." />
+  <LinkCard title="Coverage" href="https://www.pandex.io/coverage" description="Every source we hold, country by country, and what is missing." />
+</CardGrid>
 
 ## What you get
 

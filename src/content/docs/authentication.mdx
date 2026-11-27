@@ -3,48 +3,71 @@ title: "Authentication"
 description: "Keys, how to send them, and the limits that apply."
 ---
 
+import { Aside, TabItem, Tabs } from "@astrojs/starlight/components";
+
+
 No key is needed to try Pandex. A key raises the limits; it is free and takes a minute: [get a key](https://www.pandex.io/key).
 
 ## Send the key
 
 Any of these works, on the HTTP API and on the MCP server:
 
-<CodeGroup>
-```bash Header
+<Tabs>
+<TabItem label="Header">
+
+```bash
 curl -s https://api.pandex.io/v1/search \
   -H "Authorization: Bearer YOUR_KEY" \
   -H "content-type: application/json" \
   -d '{"query": "right to erasure personal data", "jurisdiction": "eu", "limit": 3}'
 ```
 
-```bash X-API-Key
+</TabItem>
+<TabItem label="X-API-Key">
+
+```bash
 curl -s https://api.pandex.io/v1/search \
   -H "X-API-Key: YOUR_KEY" \
   -H "content-type: application/json" \
   -d '{"query": "right to erasure personal data", "jurisdiction": "eu", "limit": 3}'
 ```
 
-```bash Query string
+</TabItem>
+<TabItem label="Query string">
+
+```bash
 curl -s "https://api.pandex.io/v1/sources?jurisdiction=lu&key=YOUR_KEY"
 ```
-</CodeGroup>
+
+</TabItem>
+</Tabs>
 
 For an MCP client:
 
-<CodeGroup>
-```bash Claude Code
+<Tabs>
+<TabItem label="Claude Code">
+
+```bash
 claude mcp add --transport http pandex https://api.pandex.io/mcp \
   --header "Authorization: Bearer YOUR_KEY"
 ```
 
-```json Cursor and others
+</TabItem>
+<TabItem label="Cursor and others">
+
+```json
 { "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
 ```
 
-```text Address only
+</TabItem>
+<TabItem label="Address only">
+
+```text
 https://api.pandex.io/mcp/YOUR_KEY
 ```
-</CodeGroup>
+
+</TabItem>
+</Tabs>
 
 The last form is for clients that take an address and nothing else.
 
@@ -58,6 +81,6 @@ The last form is for clients that take an address and nothing else.
 
 A day ends at midnight UTC. Over the limit the API answers `429` with when to ask again; over MCP the model reads the same message. Paid plans: [pricing](https://www.pandex.io/#pricing).
 
-<Warning>
+<Aside type="caution">
 Call the API from a server. A request from a web page on another site is refused (`403`), so a key never has to sit in a browser.
-</Warning>
+</Aside>

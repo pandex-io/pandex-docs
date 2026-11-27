@@ -3,19 +3,29 @@ title: "Find the leading decisions on an article"
 description: "The decisions that cite an article, the most cited first, with the passage that cites it."
 ---
 
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+
 `get_citations` with direction `in` (the default) lists what cites a text. Ordered `leading` (the default), the decisions the other citing decisions cite most come first: the ones a lawyer would look at first.
 
-<CodeGroup>
-```bash HTTP
+<Tabs>
+<TabItem label="HTTP">
+
+```bash
 curl -s "https://api.pandex.io/v1/citations?format=text" \
   -H "content-type: application/json" \
   -d '{"id": "32016R0679", "element": "art_17", "limit": 3}'
 ```
 
-```json MCP
+</TabItem>
+<TabItem label="MCP">
+
+```json
 { "name": "get_citations", "arguments": { "id": "32016R0679", "element": "art_17", "limit": 3 } }
 ```
-</CodeGroup>
+
+</TabItem>
+</Tabs>
 
 The answer lists the judgments of the Court of Justice that cite article 17 of the GDPR, each with the paragraphs where it does and the sentence that cites it.
 

@@ -3,6 +3,9 @@ title: "Connect a client"
 description: "The Pandex MCP server in Claude, Cursor, VS Code, Windsurf, Zed and other MCP clients."
 ---
 
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+
 The server speaks streamable HTTP at:
 
 ```text
@@ -12,7 +15,7 @@ https://api.pandex.io/mcp
 It works without a key (50 requests a day per address). To send a key, see [Authentication](/authentication).
 
 <Tabs>
-  <Tab title="Claude Code">
+  <TabItem label="Claude Code">
     ```bash
     claude mcp add --transport http pandex https://api.pandex.io/mcp
     ```
@@ -23,38 +26,38 @@ It works without a key (50 requests a day per address). To send a key, see [Auth
     /plugin marketplace add pandex-io/pandex-mcp
     /plugin install pandex@pandex
     ```
-  </Tab>
-  <Tab title="Claude (web, desktop)">
+  </TabItem>
+  <TabItem label="Claude (web, desktop)">
     **Settings → Connectors → Add custom connector**, name it Pandex, and paste `https://api.pandex.io/mcp`.
-  </Tab>
-  <Tab title="Cursor">
+  </TabItem>
+  <TabItem label="Cursor">
     In `.cursor/mcp.json`:
 
     ```json
     { "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp" } } }
     ```
-  </Tab>
-  <Tab title="VS Code">
+  </TabItem>
+  <TabItem label="VS Code">
     In `.vscode/mcp.json`:
 
     ```json
     { "servers": { "pandex": { "type": "http", "url": "https://api.pandex.io/mcp" } } }
     ```
-  </Tab>
-  <Tab title="Windsurf">
+  </TabItem>
+  <TabItem label="Windsurf">
     In `~/.codeium/windsurf/mcp_config.json`:
 
     ```json
     { "mcpServers": { "pandex": { "serverUrl": "https://api.pandex.io/mcp" } } }
     ```
-  </Tab>
-  <Tab title="Zed">
+  </TabItem>
+  <TabItem label="Zed">
     In `settings.json`:
 
     ```json
     { "context_servers": { "pandex": { "url": "https://api.pandex.io/mcp" } } }
     ```
-  </Tab>
+  </TabItem>
 </Tabs>
 
 The server's code, its registry entry and the Claude plugin are on [GitHub](https://github.com/pandex-io/pandex-mcp).

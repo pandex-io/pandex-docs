@@ -1,0 +1,64 @@
+---
+title: "Introduction"
+description: "The HTTP API: six operations under /v1, the same as the tools of the MCP server."
+---
+
+```text
+https://api.pandex.io/v1
+```
+
+Arguments go in a JSON body (`POST`), except `GET /v1/sources`, which takes a query string. `search` also takes `GET` with its arguments as a query string. Every operation has the arguments of the MCP tool of the same name.
+
+<CodeGroup>
+```bash curl
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "right to erasure personal data", "jurisdiction": "eu", "limit": 3}'
+```
+
+```javascript JavaScript
+const res = await fetch("https://api.pandex.io/v1/search", {
+  method: "POST",
+  headers: { "content-type": "application/json", authorization: "Bearer YOUR_KEY" },
+  body: JSON.stringify({ query: "right to erasure personal data", jurisdiction: "eu", limit: 3 }),
+});
+if (!res.ok) throw new Error((await res.json()).error);
+const { hits } = await res.json();
+```
+
+```python Python
+import requests
+
+res = requests.post(
+    "https://api.pandex.io/v1/search",
+    headers={"Authorization": "Bearer YOUR_KEY"},
+    json={"query": "right to erasure personal data", "jurisdiction": "eu", "limit": 3},
+)
+res.raise_for_status()
+hits = res.json()["hits"]
+```
+</CodeGroup>
+
+## Operations
+
+| Operation | What it does |
+|---|---|
+| [`POST /v1/search`](/api-reference/search) | Find passages of legislation and decisions. |
+| [`POST /v1/document`](/api-reference/document) | Read a document or one article, also on a past day. |
+| [`POST /v1/outline`](/api-reference/outline) | The structure of a law. |
+| [`POST /v1/citations`](/api-reference/citations) | What cites a text, and what it cites. |
+| [`POST /v1/changes`](/api-reference/changes) | What changed in a law, a source or a country. |
+| [`GET /v1/sources`](/api-reference/sources) | What is held. |
+
+## Formats
+
+JSON by default. `?format=text` gives the text the MCP tool gives a model. See [Answers](/concepts/answers).
+
+## The description
+
+The API is described as OpenAPI 3.1 at [`https://api.pandex.io/openapi.json`](https://api.pandex.io/openapi.json), made from the same definitions the server answers with.
+
+## What is logged
+
+Requests are logged under the key with their arguments and how long they took, to see what is asked for and what is missing. Requests without a key are logged without the address they came from. [Privacy](https://www.pandex.io/privacy).

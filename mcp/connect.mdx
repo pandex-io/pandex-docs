@@ -1,0 +1,67 @@
+---
+title: "Connect a client"
+description: "The Pandex MCP server in Claude, Cursor, VS Code, Windsurf, Zed and other MCP clients."
+---
+
+The server speaks streamable HTTP at:
+
+```text
+https://api.pandex.io/mcp
+```
+
+It works without a key (50 requests a day per address). To send a key, see [Authentication](/authentication).
+
+<Tabs>
+  <Tab title="Claude Code">
+    ```bash
+    claude mcp add --transport http pandex https://api.pandex.io/mcp
+    ```
+
+    Or as a plugin, with a skill that teaches Claude how to research with it:
+
+    ```text
+    /plugin marketplace add pandex-io/pandex-mcp
+    /plugin install pandex@pandex
+    ```
+  </Tab>
+  <Tab title="Claude (web, desktop)">
+    **Settings → Connectors → Add custom connector**, name it Pandex, and paste `https://api.pandex.io/mcp`.
+  </Tab>
+  <Tab title="Cursor">
+    In `.cursor/mcp.json`:
+
+    ```json
+    { "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp" } } }
+    ```
+  </Tab>
+  <Tab title="VS Code">
+    In `.vscode/mcp.json`:
+
+    ```json
+    { "servers": { "pandex": { "type": "http", "url": "https://api.pandex.io/mcp" } } }
+    ```
+  </Tab>
+  <Tab title="Windsurf">
+    In `~/.codeium/windsurf/mcp_config.json`:
+
+    ```json
+    { "mcpServers": { "pandex": { "serverUrl": "https://api.pandex.io/mcp" } } }
+    ```
+  </Tab>
+  <Tab title="Zed">
+    In `settings.json`:
+
+    ```json
+    { "context_servers": { "pandex": { "url": "https://api.pandex.io/mcp" } } }
+    ```
+  </Tab>
+</Tabs>
+
+The server's code, its registry entry and the Claude plugin are on [GitHub](https://github.com/pandex-io/pandex-mcp).
+
+## Things to ask
+
+- "What does article 6:162 of the Dutch Civil Code say, and which Hoge Raad decisions cite it most?"
+- "How did article 7:668a BW read in 2010, and when did it change?"
+- "Which judgments of the Court of Justice cite article 17 of the GDPR?"
+- "What changed in the Algemene wet bestuursrecht this year?"

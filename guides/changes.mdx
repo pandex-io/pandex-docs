@@ -1,0 +1,25 @@
+---
+title: "Follow changes to the law"
+description: "The articles amended, inserted or repealed in a law, a source or a country, newest first."
+---
+
+`get_changes` answers with one line per article whose wording changed: the day, whether it was amended, inserted or repealed, and the day the wording before it took effect.
+
+<CodeGroup>
+```bash One law
+curl -s "https://api.pandex.io/v1/changes?format=text" \
+  -H "content-type: application/json" \
+  -d '{"id": "Awb", "limit": 10}'
+```
+
+```bash A country since a day
+curl -s "https://api.pandex.io/v1/changes?format=text" \
+  -H "content-type: application/json" \
+  -d '{"jurisdiction": "nl", "since": "2026-11-01", "limit": 50}'
+```
+</CodeGroup>
+
+- One law gives every change held; a source or a jurisdiction goes five years back.
+- A wording that takes effect later is listed too (`coming` in JSON).
+- Page with `offset`. To watch for changes, ask with `since` set to the day you last asked.
+- Then read the new wording with `get_document`, and the old one with `at`.

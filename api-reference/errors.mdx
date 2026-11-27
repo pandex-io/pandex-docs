@@ -1,0 +1,19 @@
+---
+title: "Errors"
+description: "A status and a sentence that says what to do."
+---
+
+An error is a status and a sentence:
+
+```json
+{ "error": "No document found for \"BGBX\". Use search to find it, or pass an id from a search result." }
+```
+
+| Status | When |
+|---|---|
+| `400` | An argument is missing or wrong, or no text was found for an id. The message says what to pass instead. |
+| `401` | The key is not known or was switched off. |
+| `403` | The request came from a page in a browser on another site. Call the API from a server. |
+| `429` | The limit of the key, or of the address without one, is reached. The message says when to ask again. |
+
+Over MCP the same messages come back as the tool's answer, so the model can read them and try again.

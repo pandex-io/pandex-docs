@@ -1,0 +1,30 @@
+---
+title: "Ids and citations"
+description: "How a text and a part of it are named, and what you can pass instead."
+---
+
+Every result carries an id, written `id#element`:
+
+```text
+eu.legislation:32016R0679#art_17
+```
+
+is article 17 of the GDPR: the document `eu.legislation:32016R0679` (source `eu.legislation`, its own id `32016R0679`) and the element `art_17`. Pass it to the other operations as it is.
+
+## A citation works too
+
+Where an operation takes an `id`, you can give what a lawyer would write:
+
+- an ECLI: `ECLI:NL:HR:2019:2006`
+- a CELEX number: `32016R0679`
+- a short name: `BGB`, `Awb`, `GDPR`
+- a citation with its article: `art. 6:162 BW`, `§ 823 BGB`, `Art. 17 GDPR`
+
+## Elements
+
+An element is an article, a paragraph of a decision, a chapter or an annex. Name it by its id (`art_823`, `p_51`, `chp_iii`) or by its number as written (`823`, `6:162`, `Annex III`, `recital 26`).
+
+## A day and a language
+
+- `at` reads a law as it stood on a day: `"at": "2010-01-01"`.
+- `lang` picks the language of a text that exists in several, such as the law of the Union.

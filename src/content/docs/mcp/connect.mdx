@@ -12,12 +12,12 @@ The server speaks streamable HTTP at:
 https://api.pandex.io/mcp
 ```
 
-It works without a key (50 requests a day per address). To send a key, see [Authentication](/authentication).
+It needs a key: a [free key](https://www.pandex.io/key) takes a minute. Replace `YOUR_KEY` below with yours; more on keys in [Authentication](/authentication).
 
 <Tabs>
   <TabItem label="Claude Code">
     ```bash
-    claude mcp add --transport http pandex https://api.pandex.io/mcp
+    claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
     ```
 
     Or as a plugin, with a skill that teaches Claude how to research with it:

@@ -6,7 +6,7 @@ description: "Keys, how to send them, and the limits that apply."
 import { Aside, TabItem, Tabs } from "@astrojs/starlight/components";
 
 
-No key is needed to try Pandex. A key raises the limits; it is free and takes a minute: [get a key](https://www.pandex.io/key).
+Every request needs a key. A free key takes a minute: [get a key](https://www.pandex.io/key).
 
 ## Send the key
 
@@ -75,9 +75,9 @@ The last form is for clients that take an address and nothing else.
 
 | Caller | A day | A minute |
 |---|---|---|
-| Without a key, per address | 50 | 10 |
-| A free key | 1,000 | 60 |
-| A paid plan | set to your traffic | |
+| A free key | 50 | 10 |
+| Developer | 5,000 | 60 |
+| Production | 50,000 | 300 |
 
 A day ends at midnight UTC. Over the limit the API answers `429` with when to ask again; over MCP the model reads the same message. Paid plans: [pricing](https://www.pandex.io/#pricing).
 

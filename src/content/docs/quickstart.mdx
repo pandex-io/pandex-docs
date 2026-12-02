@@ -7,20 +7,22 @@ import { Steps, TabItem, Tabs } from "@astrojs/starlight/components";
 
 <Steps>
 
-1. **Connect your agent.** The MCP server is at `https://api.pandex.io/mcp` (streamable HTTP). No key is needed to try it.
+1. **Get a free key.** It takes a minute at [pandex.io/key](https://www.pandex.io/key) and allows 50 requests a day.
+
+2. **Connect your agent.** The MCP server is at `https://api.pandex.io/mcp` (streamable HTTP). Replace `YOUR_KEY` with your key.
 
    <Tabs syncKey="client">
    <TabItem label="Claude Code">
 
    ```bash
-   claude mcp add --transport http pandex https://api.pandex.io/mcp
+   claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
    ```
 
    </TabItem>
    <TabItem label="Cursor, Windsurf, VS Code">
 
    ```json
-   { "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp" } } }
+   { "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
    ```
 
    </TabItem>
@@ -34,20 +36,21 @@ import { Steps, TabItem, Tabs } from "@astrojs/starlight/components";
    </TabItem>
    </Tabs>
 
-   In Claude on the web or the desktop: **Settings → Connectors → Add custom connector**, and the address above. More clients: [Connect a client](/mcp/connect/).
+   In Claude on the web or the desktop: **Settings → Connectors → Add custom connector**, with the address `https://api.pandex.io/mcp/YOUR_KEY`. More clients: [Connect a client](/mcp/connect/).
 
-2. **Ask a question about the law.** For example: *"What does article 6:162 of the Dutch Civil Code say, and which Hoge Raad decisions cite it most?"* The agent searches, reads the article and its citations, and answers with the official text and its source.
+3. **Ask a question about the law.** For example: *"What does article 6:162 of the Dutch Civil Code say, and which Hoge Raad decisions cite it most?"* The agent searches, reads the article and its citations, and answers with the official text and its source.
 
-3. **Or call the HTTP API.**
+4. **Or call the HTTP API.**
 
    ```bash
    curl -s "https://api.pandex.io/v1/search?format=text" \
+     -H "Authorization: Bearer YOUR_KEY" \
      -H "content-type: application/json" \
      -d '{"query": "art. 6:162 BW", "limit": 1}'
    ```
 
    Without `format=text` the answer is JSON. See the [API reference](/api-reference/introduction/).
 
-4. **Get a key when you need more.** Without a key an address may ask 50 times a day. A [free key](https://www.pandex.io/key) allows 1,000 requests a day. See [Authentication](/authentication/).
+5. **Need more than 50 requests a day?** Paid plans start at 5,000 a day: [pricing](https://www.pandex.io/#pricing). See [Authentication](/authentication/).
 
 </Steps>

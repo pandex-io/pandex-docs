@@ -25,6 +25,7 @@ export default defineConfig({
         { label: "MCP server", items: ["mcp/connect", "mcp/tools"] },
         { label: "Concepts", items: ["concepts/ids", "concepts/answers"] },
         { label: "Guides", items: ["guides/point-in-time", "guides/leading-decisions", "guides/changes"] },
+        { label: "Tutorials", items: [{ autogenerate: { directory: "tutorials" } }] },
         { label: "Sources", collapsed: true, items: [{ autogenerate: { directory: "sources" } }] },
         {
           label: "API reference",

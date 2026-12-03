@@ -12,7 +12,7 @@ The server speaks streamable HTTP at:
 https://api.pandex.io/mcp
 ```
 
-It needs a key: a [free key](https://www.pandex.io/key) takes a minute. Replace `YOUR_KEY` below with yours; more on keys in [Authentication](/authentication).
+It needs a key: a [free key](https://www.pandex.io/key) takes a minute. Replace `YOUR_KEY` below with yours. A client that only takes an address can use `https://api.pandex.io/mcp/YOUR_KEY`; more on keys in [Authentication](/authentication).
 
 <Tabs>
   <TabItem label="Claude Code">
@@ -28,34 +28,34 @@ It needs a key: a [free key](https://www.pandex.io/key) takes a minute. Replace 
     ```
   </TabItem>
   <TabItem label="Claude (web, desktop)">
-    **Settings → Connectors → Add custom connector**, name it Pandex, and paste `https://api.pandex.io/mcp`.
+    **Settings → Connectors → Add custom connector**, name it Pandex, and paste `https://api.pandex.io/mcp/YOUR_KEY` (your key at the end of the address: this connector form has no field for a header).
   </TabItem>
   <TabItem label="Cursor">
     In `.cursor/mcp.json`:
 
     ```json
-    { "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp" } } }
+    { "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
     ```
   </TabItem>
   <TabItem label="VS Code">
     In `.vscode/mcp.json`:
 
     ```json
-    { "servers": { "pandex": { "type": "http", "url": "https://api.pandex.io/mcp" } } }
+    { "servers": { "pandex": { "type": "http", "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
     ```
   </TabItem>
   <TabItem label="Windsurf">
     In `~/.codeium/windsurf/mcp_config.json`:
 
     ```json
-    { "mcpServers": { "pandex": { "serverUrl": "https://api.pandex.io/mcp" } } }
+    { "mcpServers": { "pandex": { "serverUrl": "https://api.pandex.io/mcp/YOUR_KEY" } } }
     ```
   </TabItem>
   <TabItem label="Zed">
     In `settings.json`:
 
     ```json
-    { "context_servers": { "pandex": { "url": "https://api.pandex.io/mcp" } } }
+    { "context_servers": { "pandex": { "url": "https://api.pandex.io/mcp/YOUR_KEY" } } }
     ```
   </TabItem>
 </Tabs>

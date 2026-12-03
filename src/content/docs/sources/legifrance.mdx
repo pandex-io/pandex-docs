@@ -1,0 +1,123 @@
+---
+title: "Légifrance API for AI agents and developers"
+description: "French codes, laws and decrees from Légifrance (DILA LEGI open data) as JSON: every version of every article with its dates, by article number. REST API and MCP."
+sidebar:
+  label: "Légifrance (France)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+French consolidated legislation, read from the LEGI open data of the DILA (the publisher of Légifrance) and served article by article over a REST API and an MCP server, with every version of every article and its dates.
+
+## The official source
+
+[Légifrance](https://www.legifrance.gouv.fr) is the French government's site for the law, run by the Direction de l'information légale et administrative (DILA). Its consolidated legislation, the LEGI fund, is published as open data under the Licence Ouverte. A text has a `LEGITEXT` id (`LEGITEXT000006070721` for the Code civil), and each article and each version of an article has an id of its own. The DILA also offers the PISTE API for Légifrance.
+
+## Using it directly
+
+The data is open, and the work is in putting it together:
+
+- **Volume.** LEGI comes as a full archive of XML files plus incremental updates, one file per article version and per text structure; you rebuild the texts yourself.
+- **Versions.** Each version of an article is a separate record with its start and end dates; to read a code as it stood on a day you pick the right version of each article.
+- **Structure.** The sections of a code and the articles inside them are linked through separate structure files.
+- **Access.** The PISTE API needs an account and OAuth credentials.
+
+## The same data from Pandex
+
+Pandex reads the LEGI open data every night and serves each text split into articles, with every version and its dates. You ask by LEGITEXT id, by a code's name, or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "LEGITEXT000006070721", "element": "1382", "at": "2010-01-01", "history": true}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "LEGITEXT000006070721", "element": "1382", "at": "2010-01-01", "history": True},
+)
+doc = r.json()
+article = doc["elements"][0]
+print(article["valid_from"], article["valid_to"])
+print(article["text"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "LEGITEXT000006070721", "element": "1382", "at": "2010-01-01"}`.
+
+</TabItem>
+</Tabs>
+
+Article 1382 of the Code civil, the general rule of liability for fault, as it stood on 1 January 2010. An excerpt of the answer:
+
+```json
+{
+  "id": "fr.dila_legi:LEGITEXT000006070721",
+  "title": "Code civil",
+  "doc_type": "code",
+  "date": "1804-03-21",
+  "url": "https://www.legifrance.gouv.fr/loda/id/LEGITEXT000006070721",
+  "identifiers": ["legifrance=LEGITEXT000006070721"],
+  "cited_by": 219346,
+  "elements": [
+    {
+      "element": "art_1382",
+      "label": "article 1382",
+      "path": "Livre III : Des différentes manières dont on acquiert la propriété › Titre IV : Des engagements qui se forment sans convention › Chapitre II : Des délits et des quasi-délits. › article 1382",
+      "valid_from": "1804-03-21",
+      "valid_to": "2016-10-01",
+      "text": "Tout fait quelconque de l'homme, qui cause à autrui un dommage, oblige celui par la faute duquel il est arrivé à le réparer."
+    }
+  ],
+  "history": [["1804-03-21", "2016-10-01"], ["2016-10-01", null]],
+  "history_wording": [null, "changed"]
+}
+```
+
+Since the reform of 2016 the same rule is article 1240. Without `at` you get today's wording. To search instead of reading:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "responsabilité du fait des produits défectueux", "source": "fr.dila_legi", "limit": 2}'
+```
+
+Each hit is an article with its text id, element (`art_1245-14`), path in the code, dates, whether it is in force (`"status": "in_force"`) and the address of the Légifrance copy.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `fr.dila_legi` | 151,170 | Every text Légifrance consolidates: the codes, laws, ordinances, decrees and orders, in force or not, with every version of every article since the text was first consolidated. Left out: the JORF as published, KALI (collective agreements). |
+
+French court decisions are on [French case law](/sources/french-case-law/). The same API holds the law of other countries in and beyond Europe; see the [other sources](/sources/) and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

@@ -1,0 +1,135 @@
+---
+title: "Diario Oficial de la Federación (DOF) API for AI agents and developers"
+description: "Mexico's Diario Oficial de la Federación as JSON: every note of the morning, evening and extraordinary editions with its text, searchable over a REST API and MCP."
+sidebar:
+  label: "DOF (Mexico)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+The notes of Mexico's official gazette, the Diario Oficial de la Federación, with their full text, served over a REST API and an MCP server.
+
+## The official source
+
+The [Diario Oficial de la Federación](https://www.dof.gob.mx) is the official gazette of the Mexican federation, published by the Secretaría de Gobernación. It appears in morning, evening and extraordinary editions, and each edition is a list of notes: decrees that issue or reform laws, regulations, agreements (acuerdos), official standards, notices and more. Each note has a page of its own on dof.gob.mx under a numeric code, such as `nota_detalle.php?codigo=5150631`. SIDOF, the gazette's information system, holds the notes and their texts.
+
+## Using it directly
+
+The gazette is open, and the work is in turning it into data:
+
+- **One note, one page.** The text of each note is an HTML page of its own, reached by its code; collecting them means walking the editions day by day.
+- **Gazette, not consolidation.** The DOF publishes acts as they appear: a decree that reforms a law holds the changes, not the law as it now reads.
+- **Scans.** Older notes exist only as page images, which need OCR before they can be searched.
+- **Volume.** Several editions a day since the 1980s add up to close to a million notes.
+
+## The same data from Pandex
+
+Pandex reads the DOF every night and serves each note that has an HTML text, split into its paragraphs, with its issuer, type and date. You search by words or read a note by its code. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "protección de datos personales", "source": "mx.dof", "limit": 3}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/search",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"query": "protección de datos personales", "source": "mx.dof", "limit": 3},
+)
+for hit in r.json()["hits"]:
+    print(hit["date"], hit["id"], hit["title"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `search` with the same arguments: `{"query": "protección de datos personales", "source": "mx.dof"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (one of three hits):
+
+```json
+{
+  "hits": [
+    {
+      "id": "mx.dof:5469949",
+      "element": "p_u378",
+      "title": "Decreto por el que se expide la Ley General de Protección de Datos Personales en Posesión de Sujetos Obligados",
+      "doc_type": "decreto",
+      "issuer": "SECRETARIA DE GOBERNACION",
+      "date": "2017-01-26",
+      "url": "https://www.dof.gob.mx/nota_detalle.php?codigo=5469949",
+      "status": "in_force",
+      "text": "PROTECCIÓN DE DATOS PERSONALES"
+    }
+  ],
+  "total": 38982,
+  "total_documents": 14474
+}
+```
+
+The id is the note's code on dof.gob.mx. To read a note, pass it to `/v1/document`:
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "mx.dof:5150631", "max_tokens": 500}'
+```
+
+```json
+{
+  "id": "mx.dof:5150631",
+  "title": "Decreto por el que se expide la Ley Federal de Protección de Datos Personales en Posesión de los Particulares y se reforman los artículos 3, fracciones II y VII, y 33, ...",
+  "doc_type": "decreto",
+  "issuer": "SECRETARIA DE GOBERNACION",
+  "date": "2010-07-05",
+  "url": "https://www.dof.gob.mx/nota_detalle.php?codigo=5150631",
+  "elements": [
+    { "element": "p_u1", "text": "FELIPE DE JESÚS CALDERÓN HINOJOSA, Presidente de los Estados Unidos Mexicanos, a sus habitantes sabed:" },
+    { "element": "p_u2", "text": "Que el Honorable Congreso de la Unión, se ha servido dirigirme el siguiente" },
+    { "element": "p_u3", "text": "DECRETO" }
+  ],
+  "next": "p_u6",
+  "note": "Not shown, to fit max_tokens=500: 293 more elements from p_u6 on."
+}
+```
+
+Long notes come in pieces: pass `next` as `from` to read on, or raise `max_tokens`. Filter a search with `date_from`, `date_to` or `doc_type` (`decreto`, `acuerdo`, ...).
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `mx.dof` | 956,882 | Every note of the morning, evening and extraordinary editions that SIDOF holds with an HTML text, from the 1980s on |
+
+Left out: notes held only as page scans (most of those before the 1980s) and the page images of an edition. The notes are the gazette as published; consolidated texts of Mexican laws are not part of this source. The same API holds the law of other countries; see the [other sources](/sources/) and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

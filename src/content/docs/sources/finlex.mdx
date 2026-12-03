@@ -1,0 +1,131 @@
+---
+title: "Finlex API for AI agents and developers"
+description: "Finnish legislation and case law from Finlex as JSON: consolidated statutes in Finnish and Swedish with their versions, the Statute Book, court precedents. REST API and MCP server."
+sidebar:
+  label: "Finland (Finlex)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+Finnish consolidated legislation, the Statute Book of Finland and the published decisions of the Finnish courts, read from Finlex and served section by section, in Finnish and Swedish, over a REST API and an MCP server.
+
+## The official source
+
+[Finlex](https://www.finlex.fi) is the official legal database of Finland, run by the Ministry of Justice. It holds the Statute Book (Suomen säädöskokoelma), the updated legislation (ajantasainen lainsäädäntö) and the decisions the courts publish, from the Supreme Court (`KKO:2020:74`) and the Supreme Administrative Court (`KHO`) to the courts of appeal and the specialised courts. Statutes go by year and number (`2001/55` for the Employment Contracts Act) and exist in Finnish and Swedish. Finlex offers its data as open data in Akoma Ntoso XML.
+
+## Using it directly
+
+The data is open, and the work is in putting it together:
+
+- **Format.** Statutes come as Akoma Ntoso XML, one file per statute, language and consolidation; chapters, sections and subsections have to be read out of the markup.
+- **Versions.** Each consolidation is its own expression with its date. Finlex keeps the consolidations from 2015 on, and for an older statute that has not changed since, only its last text.
+- **Two collections.** The text as published and the text as amended are separate collections, and many statutes are listed with their title and no consolidated text.
+- **Languages.** The Finnish and Swedish texts are separate documents to match up.
+- **Citations.** References to other statutes are marked in the XML; references in decisions are written as text.
+
+## The same data from Pandex
+
+Pandex reads Finlex every night and serves each statute split into chapters and sections, in both languages, with the consolidations Finlex holds and their dates. You ask by year and number, by a decision number such as `KKO:2020:74`, or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "2001/55", "element": "chp_7.art_1", "history": true}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "2001/55", "element": "chp_7.art_1", "history": True},
+)
+doc = r.json()
+print(doc["title"])
+print(doc["elements"][0]["text"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "2001/55", "element": "chp_7.art_1"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer:
+
+```json
+{
+  "id": "fi.finlex_consolidated:2001/55",
+  "title": "Työsopimuslaki",
+  "doc_type": "statute-consolidated",
+  "date": "2001-01-26",
+  "languages": ["fi", "sv"],
+  "identifiers": ["eli=eli/sd/2001/55", "finlex=2001/55", "uri=/akn/fi/act/statute-consolidated/2001/55/!main"],
+  "versions": 2,
+  "cited_by": 153,
+  "elements": [
+    {
+      "element": "chp_7.art_1",
+      "label": "1 Yleissäännös irtisanomisperusteista",
+      "path": "7 Työsopimuksen irtisanomisperusteet › 1 Yleissäännös irtisanomisperusteista",
+      "valid_from": "2026-05-29",
+      "valid_to": null,
+      "text": "Työnantaja saa irtisanoa toistaiseksi voimassa olevan työsopimuksen vain asiallisesta ja painavasta syystä."
+    }
+  ],
+  "history": [["2026-05-29", null]]
+}
+```
+
+Pass `"lang": "sv"` for the Swedish text: the same section comes back as "1 Allmän bestämmelse om uppsägningsgrunder". To search the Supreme Court's decisions:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "irtisanominen", "source": "fi.kko", "limit": 2}'
+```
+
+Each hit is a passage with its document id, its title (`Korkein oikeus, KKO:2020:74`), its date and the address of the decision on Finlex.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `fi.finlex_consolidated` | 8,991 | Consolidated statutes in Finnish and Swedish, each consolidation Finlex keeps a version (from 2015 on) |
+| `fi.finlex_statutes` | 60,381 | The Statute Book: every statute as published, in Finnish and Swedish |
+| `fi.kko` | 8,311 | Supreme Court: precedents from 1980, other decisions, leaves to appeal |
+| `fi.kho` | 20,863 | Supreme Administrative Court: precedents, short summaries, other decisions |
+| `fi.hovioikeudet` | 3,217 | Courts of appeal, the decisions Finlex publishes, from 1964 |
+| `fi.hallinto_oikeudet` | 4,263 | Regional administrative courts, the decisions Finlex publishes |
+| `fi.markkinaoikeus` | 7,479 | Market Court, from 1979 |
+| `fi.tyotuomioistuin` | 6,733 | Labour Court, from 1970 |
+| `fi.vakuutusoikeus` | 1,756 | Insurance Court |
+
+The same API holds the law of [Sweden](/sources/sweden/), [Denmark](/sources/denmark/) and countries beyond Europe; see the [other sources](/sources/) and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

@@ -1,0 +1,43 @@
+---
+title: "Official legal data sources: APIs for AI agents and developers"
+description: "One API and MCP server for official legislation and case law: EUR-Lex, CURIA, HUDOC, Légifrance, RIS, Fedlex, BOE, Normattiva, legislation.gov.uk and more."
+sidebar:
+  label: "All sources"
+  order: 0
+---
+
+Pandex reads official law and case law from 25 countries and the EU straight from the official sources, every night, and serves it in one schema over a [REST API](/api-reference/introduction/) and an [MCP server](/mcp/connect). Each page below says what the official source is, what it takes to use it directly, and how to get the same data from Pandex, with requests and answers you can run.
+
+## European Union and Council of Europe
+
+- [EUR-Lex](/sources/eur-lex/): EU legislation, consolidated versions and treaties
+- [CURIA](/sources/curia/): Court of Justice of the EU and General Court
+- [HUDOC](/sources/hudoc/): European Court of Human Rights and the Convention
+
+## Europe
+
+- [Austria: RIS](/sources/ris-austria/): federal law and the decisions of the courts
+- [Belgium: Justel and Juportal](/sources/belgium/)
+- [Czechia: e-Sbírka](/sources/czechia/) and the Czech courts
+- [Denmark: Retsinformation](/sources/denmark/) and Domsdatabasen
+- [Finland: Finlex](/sources/finlex/)
+- [France: Légifrance](/sources/legifrance/) (LEGI) and [French case law](/sources/french-case-law/)
+- [Germany: Gesetze im Internet](/sources/gesetze-im-internet/) and [Rechtsprechung im Internet](/sources/rechtsprechung-im-internet/)
+- [Italy: Normattiva](/sources/normattiva/)
+- [Luxembourg: Legilux](/sources/legilux/)
+- [Netherlands: wetten.overheid.nl](/sources/wetten-overheid/) and [Rechtspraak](/sources/rechtspraak/)
+- [Poland: ISAP](/sources/poland-isap/)
+- [Portugal: Diário da República](/sources/portugal/)
+- [Spain: BOE](/sources/boe/) and [CENDOJ](/sources/cendoj/)
+- [Sweden: SFS and Rättspraxis](/sources/sweden/)
+- [Switzerland: Fedlex](/sources/fedlex/) and the Swiss courts
+- [United Kingdom: legislation.gov.uk](/sources/legislation-gov-uk/) and [Find Case Law](/sources/find-case-law/)
+
+## Americas
+
+- [Brazil: LexML / Normas.leg.br](/sources/brazil/), STF and STJ
+- [Canada: Justice Laws](/sources/canada/) and the federal courts
+- [Mexico: Diario Oficial de la Federación](/sources/dof-mexico/)
+- [United States: US Code, eCFR, Federal Register](/sources/us-legislation/) and [US case law](/sources/us-case-law/)
+
+Every source, with its document counts and what is left out, is on the [coverage page](https://www.pandex.io/coverage) and in [`GET /v1/sources`](/api/operations/list_sources/). A [free key](https://www.pandex.io/key) gives 50 requests a day.

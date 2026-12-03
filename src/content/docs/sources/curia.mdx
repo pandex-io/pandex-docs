@@ -1,0 +1,144 @@
+---
+title: "CURIA API for AI agents and developers"
+description: "Judgments, orders and Advocate General opinions of the Court of Justice of the EU as JSON, paragraph by paragraph, in every language, with citations linked."
+sidebar:
+  label: "CURIA (EU Court of Justice)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+The case law of the Court of Justice of the European Union, read from the Publications Office's Cellar and served paragraph by paragraph over a REST API and an MCP server, with the citations to and from each judgment linked.
+
+## The official source
+
+[CURIA](https://curia.europa.eu) is the website of the Court of Justice of the EU. It publishes the judgments, orders and opinions of the Court of Justice and the General Court, and the opinions of the Advocates General. The same documents are in EUR-Lex and in Cellar, the Publications Office's repository, under CELEX numbers in sector 6 (`62012CJ0131` for Google Spain). A decision also has an ECLI (`ECLI:EU:C:2014:317`) and a case number (`C-131/12`).
+
+## Using it directly
+
+The texts are public, and the work is in putting them together:
+
+- **Identifiers.** One case has a case number, a CELEX number per document and an ECLI; a judgment, an opinion and an order in the same case are separate documents.
+- **Languages.** A decision exists in the language of the case and in translations; which ones exist differs per document.
+- **Formats.** Documents come as HTML, XHTML, Formex XML or PDF, depending on the year and the language.
+- **Citations.** References to other judgments and to EU legislation are written in the text; linking them to the paragraph or article they point at is left to you.
+
+## The same data from Pandex
+
+Pandex reads Cellar every night and serves each decision split into numbered paragraphs, in every language version held. You ask by ECLI, CELEX number or case number, or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "ECLI:EU:C:2014:317", "element": "88"}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "ECLI:EU:C:2014:317", "element": "88"},
+)
+doc = r.json()
+print(doc["title"])
+print(doc["elements"][0]["text"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "ECLI:EU:C:2014:317", "element": "88"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "id": "eu.caselaw:62012CJ0131",
+  "title": "Judgment of the Court (Grand Chamber), 13 May 2014. Google Spain SL and Google Inc. v Agencia Española de Protección de Datos (AEPD) and Mario Costeja González. ...",
+  "doc_type": "judgment",
+  "issuer": "CJ",
+  "date": "2014-05-13",
+  "identifiers": ["case:eu=131/12", "case:eu=C-131/12", "celex=62012CJ0131"],
+  "versions": 23,
+  "cited_by": 132,
+  "elements": [
+    {
+      "element": "p_88",
+      "text": "In the light of all the foregoing considerations, the answer to Question 2(c) and (d) is that Article 12(b) and subparagraph (a) of the first paragraph of Article 14 of Directive 95/46 are to be interpreted as meaning ..."
+    }
+  ]
+}
+```
+
+Pass `"lang": "fr"` for another language version. To see which decisions cite this one, the most cited first:
+
+```bash
+curl -s https://api.pandex.io/v1/citations \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "ECLI:EU:C:2014:317", "limit": 2}'
+```
+
+```json
+{
+  "id": "eu.caselaw:62012CJ0131",
+  "direction": "in",
+  "total": 132,
+  "held": [
+    {
+      "id": "eu.caselaw:62014CJ0362",
+      "title": "Judgment of the Court (Grand Chamber) of 6 October 2015. Maximillian Schrems v Data Protection Commissioner. ...",
+      "date": "2015-10-06",
+      "relation": "cites",
+      "at": ["p_38", "p_39"],
+      "n": 4
+    },
+    {
+      "id": "nl.rechtspraak:ECLI:NL:HR:2017:316",
+      "title": "ECLI:NL:HR:2017:316, Hoge Raad, 24-02-2017, 15/03380",
+      "date": "2017-02-24",
+      "relation": "cites",
+      "at": ["hdr_u1", "p_3.2"],
+      "n": 2
+    }
+  ]
+}
+```
+
+Citations cross borders: national courts that cite the Court of Justice are linked too. To search by words, `POST /v1/search` with `"source": "eu.caselaw"`.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `eu.caselaw` | 42,108 | Every language version Cellar holds of the judgments, orders and opinions of the Court of Justice and the General Court, and of the opinions of Advocates General. Left out: notices of cases, summaries, the decisions of the Civil Service Tribunal, decisions Cellar holds no text of. |
+| `eu.legislation` | 55,843 | EU legislation and its consolidated versions, see [EUR-Lex](/sources/eur-lex/) |
+
+The same API holds the national law and case law of the member states and of countries beyond Europe; see the [other sources](/sources/) and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

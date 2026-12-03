@@ -1,0 +1,125 @@
+---
+title: "BOE API for AI agents and developers"
+description: "Spanish consolidated legislation from the BOE as JSON: every version of every article since consolidation, with dates and ELI. REST API and MCP server."
+sidebar:
+  label: "BOE (Spanish law)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+Spanish consolidated legislation from the Boletín Oficial del Estado, served article by article with every version and its dates, over a REST API and an MCP server.
+
+## The official source
+
+The [Boletín Oficial del Estado](https://www.boe.es) (BOE) is Spain's official gazette. Beside the gazette itself it keeps *Legislación consolidada*: the Constitution, organic and ordinary laws, royal decrees, orders and other state rules, and laws of the autonomous communities, each kept up to date as it is amended. Every text has a BOE id (`BOE-A-2015-11430` is the Estatuto de los Trabajadores) and an ELI, and the BOE offers the consolidated texts through an open-data API.
+
+## Using it directly
+
+The API is public. What takes work:
+
+- **Blocks and versions.** A consolidated text is made of blocks (articles, preamble, additional, transitional and final provisions, annexes), and each block has its own list of versions. To read a whole law as it stood on a day, you pick the right version of every block.
+- **Names.** Laws are cited by type, number and year ("Ley 36/2011", "Estatuto de los Trabajadores"), not by BOE id.
+- **Relations.** The texts state which earlier texts they repeal, amend or cite; linking those to the article they touch is left to you.
+- **Keeping up.** New and amended texts appear daily.
+
+## The same data from Pandex
+
+Pandex reads the BOE's consolidated legislation every night and serves each article with the period of its wording and the periods of all its versions. You ask by BOE id, by name or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "BOE-A-2015-11430", "element": "34", "history": true}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "BOE-A-2015-11430", "element": "34", "history": True},
+)
+doc = r.json()
+print(doc["title"])
+print(doc["elements"][0]["text"][:300])
+print(doc["history"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "BOE-A-2015-11430", "element": "34", "history": true}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "id": "es.boe_consolidada:BOE-A-2015-11430",
+  "title": "Real Decreto Legislativo 2/2015, de 23 de octubre, por el que se aprueba el texto refundido de la Ley del Estatuto de los Trabajadores.",
+  "doc_type": "Real Decreto Legislativo",
+  "issuer": "Ministerio de Empleo y Seguridad Social",
+  "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2015-11430",
+  "identifiers": ["boe=BOE-A-2015-11430", "eli=https://www.boe.es/eli/es/rdlg/2015/10/23/2"],
+  "versions": 47,
+  "elements": [
+    {
+      "element": "art_34",
+      "label": "Artículo 34. Jornada.",
+      "path": "TEXTO REFUNDIDO DE LA LEY DEL ESTATUTO DE LOS TRABAJADORES › TÍTULO I De la relación individual de trabajo › CAPÍTULO II Contenido del contrato de trabajo › Sección 5.ª Tiempo de trabajo › Artículo 34. Jornada.",
+      "valid_from": "2026-11-26",
+      "valid_to": null,
+      "text": "1. La duración de la jornada de trabajo será la pactada en los convenios colectivos o contratos de trabajo.\nLa duración máxima de la jornada ordinaria de trabajo será de cuarenta horas semanales ..."
+    }
+  ],
+  "history": [["2015-11-13", "2019-03-08"], ["2019-03-08", "2019-03-13"], ["2019-03-13", "2023-06-30"], ["2023-06-30", "2026-11-26"], ["2026-11-26", null]],
+  "history_wording": [null, "changed", "changed", "changed", "changed"]
+}
+```
+
+Article 34 has had five wordings since the text was consolidated; add `"at": "2020-01-01"` to read the one in force that day. To search:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "despido improcedente indemnización", "source": "es.boe_consolidada", "limit": 3}'
+```
+
+The first hit is article 110 of the Ley 36/2011 reguladora de la jurisdicción social, with its path, the period of its wording (`"valid_from": "2012-07-08"`), `"status": "in_force"` and its BOE address. Write the query in Spanish.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `es.boe_consolidada` | 12,504 | Every text the BOE consolidates: the Constitution, organic and ordinary laws, royal decrees, orders and other state rules, and the laws of the autonomous communities it consolidates, in force or repealed, with every version of every block since the text was first consolidated |
+| `es.ts` | 1,060,273 | Decisions of the Tribunal Supremo, see [CENDOJ](/sources/cendoj/) |
+| `es.tc` | 28,800 | Decisions of the Tribunal Constitucional, see [CENDOJ](/sources/cendoj/) |
+
+Left out: the gazette as published, and texts the BOE does not consolidate. EU law is in [EUR-Lex](/sources/eur-lex/); other countries are under [sources](/sources/).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

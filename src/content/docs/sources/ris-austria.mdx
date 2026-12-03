@@ -1,0 +1,144 @@
+---
+title: "RIS API for AI agents and developers"
+description: "Austrian federal law and court decisions from RIS (Rechtsinformationssystem des Bundes) as JSON: every version of every § with its dates, OGH, VfGH and VwGH."
+sidebar:
+  label: "RIS (Austria)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+Austrian federal law with every version of every section, and the decisions of the Austrian courts, read from RIS and served over a REST API and an MCP server.
+
+## The official source
+
+The [Rechtsinformationssystem des Bundes (RIS)](https://www.ris.bka.gv.at) is run by the Federal Chancellery. It publishes the consolidated federal law (Bundesrecht konsolidiert), with every version of every unit, and the decisions of the Supreme Court (OGH), the Constitutional Court (VfGH), the Supreme Administrative Court (VwGH), the administrative courts and other bodies, with their Rechtssätze (headnotes). RIS offers its data as open government data under CC BY 4.0, through a web service. A law has a Gesetzesnummer (`10001622` for the ABGB) and an ELI.
+
+## Using it directly
+
+The data is open, and the work is in putting it together:
+
+- **Units.** RIS stores each §, article and annex as a document of its own, for each version; to read a law as a whole, or as it stood on a day, you collect the right unit versions and order them.
+- **Several applications.** Federal law and each court's decisions are separate applications of the web service, each with its own fields.
+- **Rechtssätze.** Headnotes are separate documents linked to the decisions they come from.
+- **Citations.** References such as "§ 1319a ABGB" are written in the decision text; linking them to the section is left to you.
+
+## The same data from Pandex
+
+Pandex reads RIS every night and serves each federal law as one document of its sections, with every version and its dates, and each decision and Rechtssatz split into passages. You ask by abbreviation (`ABGB`), by Gesetzesnummer, by a citation, or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "ABGB", "element": "1164a", "at": "2020-01-01", "history": true}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "ABGB", "element": "1164a", "at": "2020-01-01", "history": True},
+)
+doc = r.json()
+print(doc["elements"][0]["text"])
+for start, end in doc["history"]:
+    print(start, "to", end)
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "ABGB", "element": "1164a", "at": "2020-01-01", "history": true}`.
+
+</TabItem>
+</Tabs>
+
+§ 1164a ABGB as it stood on 1 January 2020, and the periods of all its versions. An excerpt of the answer (text shortened):
+
+```json
+{
+  "id": "at.bundesrecht:10001622",
+  "title": "Allgemeines bürgerliches Gesetzbuch",
+  "doc_type": "BG",
+  "date": "1812-01-01",
+  "url": "https://ogd.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10001622",
+  "identifiers": ["abbr:at=ABGB", "eli=https://ris.bka.gv.at/eli/jgs/1811/946", "eli=https://www.ris.bka.gv.at/eli/jgs/1811/946"],
+  "versions": 148,
+  "cited_by": 90563,
+  "elements": [
+    {
+      "element": "art_1164a",
+      "label": "1164a Dienstzettel für das freie Dienstverhältnis",
+      "valid_from": "2004-08-01",
+      "valid_to": "2024-03-27",
+      "text": "§ 1164a. (1) Liegt ein freies Dienstverhältnis (§ 4 Abs. 4 Allgemeines Sozialversicherungsgesetz, BGBl. Nr. 189/1955, in der jeweils geltenden Fassung) vor, so hat der Dienstgeber dem freien Dienstnehmer unverzüglich nac..."
+    }
+  ],
+  "history": [["2004-08-01", "2024-03-27"], ["2024-03-28", "2025-12-31"], ["2026-01-01", null]],
+  "history_wording": [null, "changed", "changed"]
+}
+```
+
+Without `at` you get today's wording. To search the Supreme Court's decisions:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "Haftung Wegehalter Sturz", "source": "at.justiz", "limit": 2}'
+```
+
+```json
+{
+  "hits": [
+    {
+      "id": "at.justiz:JJT_20120228_OGH0002_0040OB00211_11Z0000_000",
+      "element": "p_u27",
+      "title": "OGH 4Ob211/11z Text",
+      "issuer": "OGH",
+      "date": "2012-02-28",
+      "url": "https://ogd.ris.bka.gv.at/Dokument.wxe?Abfrage=Justiz&Dokumentnummer=JJT_20120228_OGH0002_0040OB00211_11Z0000_000",
+      "text": "4.1. Besteht dem Kläger gegenüber keine vertragliche Haftung, greift demnach die Wegehalterhaftung des § 1319a ABGB ein, die auch Mountainbike-Strecken erfasst (1 Ob 260/05z mwN). ..."
+    }
+  ],
+  "total": 63
+}
+```
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `at.bundesrecht` | 21,978 | Federal acts, constitutional acts, ordinances, announcements and treaties as RIS consolidates them: every version of every §, article and annex, current and expired |
+| `at.justiz` | 283,880 | Supreme Court (OGH) decisions and Rechtssätze, 1938 to today |
+| `at.vfgh` | 50,036 | Constitutional Court decisions and Rechtssätze, 1919 to today (complete from 1980) |
+| `at.vwgh` | 500,108 | Supreme Administrative Court: Rechtssätze from 1946, decision texts complete from about 1990 |
+| `at.bvwg` | 293,046 | Federal Administrative Court decisions and Rechtssätze, from 2014 |
+| `at.lvwg` | 78,911 | The nine regional administrative courts, from 2014 |
+| `at.dsk` | 1,896 | Data protection authority decisions and Rechtssätze |
+
+Left out: the law gazettes themselves, Land law, and the other courts of RIS Justiz (OLG, LG, BG). For Germany see [Gesetze im Internet](/sources/gesetze-im-internet/), for Switzerland [Fedlex](/sources/fedlex/); all [sources](/sources/) and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

@@ -1,0 +1,122 @@
+---
+title: "Swedish law API (SFS and Rättspraxis) for AI agents and developers"
+description: "Swedish acts and ordinances from the SFS and the published case law of the Swedish courts as JSON, section by section, citations linked. REST API and MCP server."
+sidebar:
+  label: "Sweden (SFS, Rättspraxis)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+Swedish acts and ordinances in their current wording, and the published case law of the Swedish courts, served section by section over a REST API and an MCP server.
+
+## The official source
+
+Swedish statutes are published in the Svensk författningssamling (SFS), and every act goes by its SFS number (`1962:700` for the Criminal Code, Brottsbalken). The Government Offices keep the consolidated texts in their statute database (SFST, at rkrattsbaser.gov.se), and the Riksdag publishes them as open data. The published case law of the courts, from Högsta domstolen to the courts of appeal and the specialised courts, is in Domstolsverket's database Rättspraxis.
+
+## Using it directly
+
+The data is open, and the work is in putting it together:
+
+- **Two publishers.** Statutes come from the Riksdag's open data, case law from Domstolsverket's database, each with its own format and identifiers.
+- **Structure.** A section is cited within its chapter (`3 kap. 1 §`); splitting an act into parts, chapters and sections, and keeping the transitional provisions apart, is left to you.
+- **Wordings.** The open-data copy holds the current wording of an act; a section with a coming wording carries both in its text, marked with their dates.
+- **Case law.** A publication is a report (`NJA 2016 s. 1`) or a notice, and some are held only as a PDF of the judgment.
+- **Citations.** References to SFS numbers and to other reports are written as text.
+
+## The same data from Pandex
+
+Pandex reads both sources every night and serves each act split into its chapters and sections, and each report as its own document with its report number. You ask by SFS number, by an element id from a search result, or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "1962:700", "element": "prt_u2.chp_3.art_1", "history": true}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "1962:700", "element": "prt_u2.chp_3.art_1", "history": True},
+)
+doc = r.json()
+print(doc["title"])
+print(doc["elements"][0]["text"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "1962:700", "element": "prt_u2.chp_3.art_1"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "id": "se.sfs:sfs-1962-700",
+  "title": "Brottsbalk (1962:700)",
+  "doc_type": "balk",
+  "date": "1962-12-21",
+  "url": "https://rkrattsbaser.gov.se/sfst?bet=1962:700",
+  "identifiers": ["sfs=1962:700"],
+  "cited_by": 1598,
+  "elements": [
+    {
+      "element": "prt_u2.chp_3.art_1",
+      "label": "article 1",
+      "path": "ANDRA AVDELNINGEN › 3 Om brott mot liv och hälsa › article 1",
+      "valid_from": "2026-12-02",
+      "valid_to": null,
+      "text": "1 §\nDen som berövar annan livet, döms för mord till fängelse på viss tid, lägst tio och högst arton år, eller på livstid. ..."
+    }
+  ]
+}
+```
+
+The element ids come from search results and from [`/v1/outline`](/api/operations/get_outline/), which lists every part, chapter and section of an act. To search the case law:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "skadestånd ren förmögenhetsskada", "source": "se.rattspraxis", "limit": 3}'
+```
+
+Each hit is a passage with its document id, its report number as title (`NJA 2003 s. 390`, `RH 2016:85`), its date and the address of the publication in Rättspraxis.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `se.sfs` | 11,174 | Acts, ordinances, proclamations and notices of the SFS in force, and those repealed that SFST still shows, in their current wording (earlier wordings are not held) |
+| `se.rattspraxis` | 17,628 | Every publication of Domstolsverket's database: NJA, HFD/RÅ, RH, RK, AD, MIG, MÖD, PMÖD, MD and more, about 1981 onwards |
+
+The same API holds the law of the other Nordic countries, [Denmark](/sources/denmark/) and [Finland](/sources/finlex/), and of countries beyond Europe; see the [other sources](/sources/) and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

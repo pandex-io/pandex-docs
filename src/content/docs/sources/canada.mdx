@@ -1,0 +1,136 @@
+---
+title: "Canadian law API (Justice Laws, SCC, Federal Court) for AI agents and developers"
+description: "Consolidated federal Acts and regulations of Canada in English and French, and decisions of the SCC, federal courts, BC and Ontario courts, over REST and MCP."
+sidebar:
+  label: "Canada (Justice Laws, courts)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+The consolidated federal Acts and regulations of Canada, in both official languages, and the decisions of the Supreme Court of Canada, the federal courts and the appeal courts of British Columbia and Ontario, served over a REST API and an MCP server.
+
+## The official source
+
+The Department of Justice publishes the consolidated federal Acts and regulations on the [Justice Laws website](https://laws-lois.justice.gc.ca), in English and French, with an XML index (Legis.xml) and XML for each Act and regulation. An Act goes by its chapter in the consolidation, such as `C-46` for the Criminal Code; a regulation by its number, such as `SOR/2002-227`. The courts publish their own decisions: the Supreme Court on decisions.scc-csc.ca, the Federal Court, the Federal Court of Appeal, the Tax Court and the Court Martial Appeal Court each on a site of its own, the courts of British Columbia on bccourts.ca and the Court of Appeal for Ontario on coadecisions.ontariocourts.ca.
+
+## Using it directly
+
+The data is public, and the work is in putting it together:
+
+- **One site per court.** Each court has its own collection, with its own pages and search; covering several means a reader for each.
+- **Two languages.** Laws and most federal decisions exist in English and French, published as separate pages that you pair yourself.
+- **Structure.** Sections, marginal notes, Parts and schedules are marked up in the XML; turning them into citable units takes a parser.
+- **Citations.** Neutral citations such as `2019 SCC 10` and references to Acts are written as text; linking them is left to you.
+
+## The same data from Pandex
+
+Pandex reads these sources every night. Each Act is split into sections with their marginal notes, and each law or decision holds both language versions in one document: pass `"lang": "fr"` for the French. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "ca.justicelaws:C-46", "element": "265"}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "ca.justicelaws:C-46", "element": "265", "lang": "fr"},
+)
+section = r.json()["elements"][0]
+print(section["label"])
+print(section["text"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "ca.justicelaws:C-46", "element": "265"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "id": "ca.justicelaws:C-46",
+  "title": "Criminal Code",
+  "doc_type": "act",
+  "url": "http://laws-lois.justice.gc.ca/eng/acts/C-46/index.html",
+  "lang": "en",
+  "languages": ["en", "fr"],
+  "identifiers": ["citation=C-46", "justice_laws=C-46"],
+  "cited_by": 352,
+  "elements": [
+    {
+      "element": "art_265",
+      "label": "265 Assault",
+      "path": "PART VIII Offences Against the Person and Reputation › Assaults › 265 Assault",
+      "text": "(1) A person commits an assault when\n(a) without the consent of another person, he applies force intentionally to that other person, directly or indirectly; ..."
+    }
+  ]
+}
+```
+
+The Python example asks for the French text, which comes back as `"label": "265 Voies de fait"`. To search the Supreme Court's judgments:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "reasonable expectation of privacy", "source": "ca.scc", "limit": 3}'
+```
+
+```json
+{
+  "id": "ca.scc:7898",
+  "element": "p_u51",
+  "title": "R. v. Gomboc",
+  "doc_type": "judgment",
+  "date": "2010-11-24",
+  "url": "https://decisions.scc-csc.ca/scc-csc/scc-csc/en/item/7898/index.do?iframe=true",
+  "text": "A search occurs when state conduct interferes with an individual’s reasonable expectation of privacy. ..."
+}
+```
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `ca.justicelaws` | 5,833 | Every consolidated federal Act and regulation, as at the last consolidation, in English and French |
+| `ca.scc` | 4,949 | Supreme Court of Canada judgments from 1970, in English and French |
+| `ca.fc` | 42,623 | Federal Court decisions from 2000 |
+| `ca.fca` | 9,322 | Federal Court of Appeal decisions from 2000 |
+| `ca.tcc` | 11,163 | Tax Court of Canada decisions from 1996 |
+| `ca.cmac` | 336 | Court Martial Appeal Court decisions from 1974 |
+| `ca-bc.bccourts` | 65,643 | Court of Appeal (from 1999) and Supreme Court (from 2000) of British Columbia |
+| `ca-on.onca` | 24,569 | Court of Appeal for Ontario decisions from 1996 |
+
+The laws are the current consolidation: earlier point-in-time wordings are not held. Provincial legislation is not held. The other countries are on the [sources](/sources/) page and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

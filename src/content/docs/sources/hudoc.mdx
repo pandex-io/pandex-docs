@@ -1,0 +1,142 @@
+---
+title: "HUDOC API for AI agents and developers"
+description: "European Court of Human Rights judgments and decisions from HUDOC as JSON, with the Convention article by article and the cases that cite each article."
+sidebar:
+  label: "HUDOC (ECHR)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+The case law of the European Court of Human Rights and the text of the Convention, served paragraph by paragraph over a REST API and an MCP server, with each Convention article linked to the judgments that cite it.
+
+## The official source
+
+[HUDOC](https://hudoc.echr.coe.int) is the Court's case-law database. It holds the judgments, decisions and advisory opinions of the Court and the decisions of the former Commission, in English and French (the two official languages) and in translations. Each document has an item id (`001-194205`), and judgments have an ECLI (`ECLI:CE:ECHR:2019:0702JUD000409706`) and application numbers. The Convention and its Protocols are published by the Court as a separate text.
+
+## Using it directly
+
+The texts are public, and the work is in putting them together:
+
+- **Access.** HUDOC is built as a search interface for people; reading it from code means going through its search and document endpoints item by item.
+- **Language versions.** The English text, the French text and each translation are separate items with their own ids.
+- **Structure.** Judgments are documents (HTML or Word conversions) with numbered paragraphs, which you split yourself.
+- **Citations.** References to Convention articles and to earlier judgments are written in the text; linking them is left to you.
+
+## The same data from Pandex
+
+Pandex reads HUDOC every night and serves each judgment split into paragraphs, and the Convention and its Protocols split into articles. Reading an article gives the number of decisions that cite it, the leading ones first. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "ECHR", "element": "10", "lang": "en"}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "ECHR", "element": "10", "lang": "en"},
+)
+doc = r.json()
+print(doc["elements"][0]["text"])
+for case in doc["leading"]:
+    print(case["date"], case["title"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "ECHR", "element": "10", "lang": "en"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "id": "coe.convention:ECHR",
+  "doc_type": "treaty",
+  "issuer": "Council of Europe",
+  "date": "1950-11-04",
+  "languages": ["en", "fr"],
+  "cited_by": 122687,
+  "elements": [
+    {
+      "element": "art_10",
+      "label": "10 Freedom of expression",
+      "path": "SECTION I RIGHTS AND FREEDOMS › 10 Freedom of expression",
+      "text": "1. Everyone has the right to freedom of expression. This right shall include freedom to hold opinions and to receive and impart information and ideas without interference by public authority and regardless of frontiers. ..."
+    }
+  ],
+  "leading": [
+    { "id": "coe.hudoc:001-243950", "title": "LEOST c. FRANCE", "date": "2025-05-27", "relation": "cites", "to": ["art_10"] },
+    { "id": "coe.hudoc:001-238274", "title": "AFFAIRE GIESBERT ET AUTRES c. FRANCE (N° 2)", "date": "2024-12-05", "relation": "cites", "to": ["art_10"] }
+  ],
+  "leading_total": 9159
+}
+```
+
+To search the judgments themselves:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "journalist defamation freedom of expression", "source": "coe.hudoc", "limit": 2}'
+```
+
+```json
+{
+  "hits": [
+    {
+      "id": "coe.hudoc:001-194205",
+      "element": "p_21",
+      "title": "CASE OF NOVAYA GAZETA AND MILASHINA v. RUSSIA",
+      "doc_type": "HEJUD",
+      "date": "2019-07-02",
+      "lang": "en",
+      "url": "https://hudoc.echr.coe.int/app/conversion/docx/html/body?library=ECHR&id=001-194205",
+      "text": "... Freedom of expression guaranteed by the Constitution of the Russian Federation may not be used as an instrument for an attack on the honour and dignity of other citizens. ..."
+    }
+  ],
+  "total": 478
+}
+```
+
+Read a whole judgment with `get_document` and its item id (`coe.hudoc:001-194205`) or its ECLI.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `coe.hudoc` | 126,358 | Judgments, decisions and advisory opinions of the Court and the decisions of the former Commission, in the authentic English and French texts and the translations HUDOC publishes. Left out: press releases, legal summaries, communicated cases, resolutions of the Committee of Ministers, Commission reports. |
+| `coe.convention` | 8 | The Convention as amended by Protocols 11, 14 and 15, and Protocols 1, 4, 6, 7, 12, 13 and 16, in English and French, as numbered today. Left out: earlier wordings. |
+
+National courts that cite the Convention are linked too; see the [other sources](/sources/), [CURIA](/sources/curia/) for the EU Court of Justice, and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

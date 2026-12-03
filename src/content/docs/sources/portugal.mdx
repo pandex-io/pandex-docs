@@ -1,0 +1,125 @@
+---
+title: "Diário da República (DRE) API for AI agents and developers"
+description: "Portuguese legislation from the Diário da República with every consolidated version, and the decisions of the supreme, appeal and constitutional courts, as JSON. REST API and MCP server."
+sidebar:
+  label: "Portugal (DRE, DGSI)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+Portuguese legislation as published in the Diário da República and in its consolidated versions, and the decisions of the supreme, appeal, administrative and constitutional courts, served article by article over a REST API and an MCP server.
+
+## The official source
+
+The [Diário da República](https://diariodarepublica.pt), published by INCM, is Portugal's official journal: its 1.ª série holds the laws, decree-laws, portarias and other acts as published. The same site keeps a consolidated text of the main acts and codes (Código do Trabalho, Código Civil, the tax codes) with a version for each day an amendment took effect. Case law is published elsewhere: the decisions of the Supremo Tribunal de Justiça, the Supremo Tribunal Administrativo and the courts of appeal in the Bases Jurídico-Documentais at dgsi.pt (IGFEJ), and the judgments of the Tribunal Constitucional on its own site.
+
+## Using it directly
+
+The data is public, and the work is in putting it together:
+
+- **Two forms of a law.** An act as published and the same act as consolidated are separate pages; a code is often the annex of the act that approved it (the Código do Trabalho is the annex of Lei n.º 7/2009).
+- **Versions.** Each consolidated version is a page of its own; finding the wording on a given day means finding the version in force then.
+- **Case law.** dgsi.pt is a set of separate databases, one per court, each with its own fields; some decisions are held as a summary without the full text.
+- **Citations.** References between acts and from decisions to articles are written as text.
+
+## The same data from Pandex
+
+Pandex reads these sources every night and serves each act cut into its articles and annexes, with every consolidated version and its dates. You ask by name (`Código do Trabalho`), by abbreviation (`CT`), by number (`Lei n.º 7/2009` gives the act as published), or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "Código do Trabalho", "element": "338", "history": true}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "Código do Trabalho", "element": "338", "history": True},
+)
+doc = r.json()
+print(doc["title"])
+print(doc["elements"][0]["text"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "Código do Trabalho", "element": "338"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer:
+
+```json
+{
+  "id": "pt.dre_consolidada:lei/2009-34546475",
+  "title": "Lei n.º 7/2009",
+  "doc_type": "Lei",
+  "issuer": "Assembleia da República",
+  "date": "2009-02-12",
+  "url": "https://diariodarepublica.pt/dr/legislacao-consolidada/lei/2009-34546475",
+  "identifiers": ["abbr:pt=CT", "dre:pt=lei/7-2009-602073"],
+  "versions": 26,
+  "elements": [
+    {
+      "element": "disp_1.art_338",
+      "label": "338 Proibição de despedimento sem justa causa",
+      "path": "Anexo: CÓDIGO DO TRABALHO › I Parte geral › II Contrato de trabalho › VII Cessação de contrato de trabalho › I Disposições gerais sobre cessação de contrato de trabalho › 338 Proibição de despedimento sem justa causa",
+      "valid_from": "2014-06-01",
+      "valid_to": null,
+      "text": "É proibido o despedimento sem justa causa ou por motivos políticos ou ideológicos."
+    }
+  ],
+  "history": [["2009-02-12", "2013-10-01"], ["2014-06-01", null]]
+}
+```
+
+`history` gives the periods of the article's versions; add `"at": "2012-01-01"` to read it as it stood that day. To search the courts' decisions:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "despedimento justa causa", "source": "pt.dgsi", "limit": 2}'
+```
+
+Each hit is a passage with its document id, its court and case number as title (`Acórdão do Tribunal da Relação de Coimbra, 89/16.0T8LMG.C1`), its date and the address of the decision on dgsi.pt.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `pt.dre` | 170,680 | Every act of the 1.ª série (and the Diário do Governo before 1976) from 1960, as published |
+| `pt.dre_consolidada` | 5,513 | The acts and codes the Diário da República consolidates, with every version it holds |
+| `pt.dgsi` | 392,935 | Decisions of the STJ (from 1932), the STA, the central administrative courts, the five Tribunais da Relação, the Tribunal dos Conflitos and the Julgados de Paz |
+| `pt.tc` | 29,492 | Judgments (acórdãos) of the Tribunal Constitucional from 1983, with dissenting opinions |
+
+The same API holds the law of [Spain](/sources/boe/) and of countries beyond Europe, such as [Brazil](/sources/brazil/); see the [other sources](/sources/) and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

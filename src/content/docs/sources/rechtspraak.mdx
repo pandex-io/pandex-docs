@@ -1,0 +1,133 @@
+---
+title: "Rechtspraak.nl API for AI agents and developers"
+description: "Decisions of every Dutch court from Rechtspraak open data as JSON: by ECLI, split into paragraphs, with the decisions that cite them. REST API and MCP server."
+sidebar:
+  label: "Rechtspraak.nl (NL case law)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+The published decisions of the Dutch courts, from the Hoge Raad to the rechtbanken, read from Rechtspraak open data and served by ECLI, paragraph by paragraph, with the citations between them, over a REST API and an MCP server.
+
+## The official source
+
+[Rechtspraak.nl](https://uitspraken.rechtspraak.nl) is the publication site of the Dutch judiciary. Its open data service lists decisions by ECLI and serves each one as an XML document with its metadata (court, date, case number, field of law) and, when it is published, its text. The Hoge Raad and the conclusions of its Parket, the Raad van State, the Centrale Raad van Beroep, the College van Beroep voor het bedrijfsleven, the courts of appeal and the district courts all publish there.
+
+## Using it directly
+
+The data is open; the work is in what comes after the download:
+
+- **Volume.** Close to a million decisions with text. Keeping a copy means paging through the ECLI list and fetching each document, then keeping up with new and changed ones.
+- **Empty entries.** Many ECLIs are listed without a text; you have to recognise and skip them.
+- **Structure.** Headings, numbered considerations and the operative part are in the XML in several styles over the years.
+- **Citations.** Decisions cite other decisions by ECLI and articles of law by name ("art. 6:162 BW"). Resolving those to the decision or the article is left to you.
+
+## The same data from Pandex
+
+Pandex reads Rechtspraak open data every night and serves each decision split into paragraphs, with its court, date and case number, and with the citations to and from it resolved. You ask by ECLI or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "ECLI:NL:HR:2019:2006"}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "ECLI:NL:HR:2019:2006"},
+)
+doc = r.json()
+print(doc["title"], doc["cited_by"])
+for p in doc["elements"]:
+    print(p["element"], p["text"][:80])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "ECLI:NL:HR:2019:2006"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "id": "nl.rechtspraak:ECLI:NL:HR:2019:2006",
+  "title": "ECLI:NL:HR:2019:2006, Hoge Raad, 20-12-2019, 19/00135",
+  "doc_type": "Uitspraak",
+  "issuer": "Hoge Raad",
+  "date": "2019-12-20",
+  "url": "https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:HR:2019:2006",
+  "identifiers": ["case:nl=19/00135", "ecli=ECLI:NL:HR:2019:2006"],
+  "cited_by": 80,
+  "elements": [
+    {
+      "element": "hdr_u1",
+      "text": "Klimaatzaak Urgenda. Mensenrechten. EVRM. VN-Klimaatverdrag. Bevel aan Staat om maatregelen te nemen tegen klimaatverandering. ..."
+    }
+  ],
+  "next": "hdr_u2",
+  "note": "Not shown, to fit max_tokens=1500: 169 more elements from hdr_u2 on."
+}
+```
+
+Long decisions come in pieces: pass `"from": "hdr_u2"` to read on, or raise `max_tokens`. To see which decisions cite it, the leading ones first:
+
+```bash
+curl -s https://api.pandex.io/v1/citations \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "ECLI:NL:HR:2019:2006", "limit": 3}'
+```
+
+```json
+{
+  "id": "nl.rechtspraak:ECLI:NL:HR:2019:2006",
+  "direction": "in",
+  "total": 80,
+  "held": [
+    { "id": "nl.rechtspraak:ECLI:NL:PHR:2019:887", "issuer": "Parket bij de Hoge Raad", "date": "2019-09-13", "relation": "related" },
+    { "id": "nl.rechtspraak:ECLI:NL:RBDHA:2021:5337", "issuer": "Rechtbank Den Haag", "date": "2021-05-26", "relation": "cites", "at": ["p_u26", "p_u43"], "quote": "HR 20 december 2019, ECLI:NL:HR:2019:2006." }
+  ]
+}
+```
+
+To search by words, in Dutch: `{"query": "aansprakelijkheid werkgever thuiswerken", "source": "nl.rechtspraak"}` on `/v1/search` returns the matching paragraphs with their ECLI, court and date.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `nl.rechtspraak` | 980,542 | Every decision Rechtspraak publishes with its text: the Hoge Raad and the conclusions of its Parket, the Raad van State, the Centrale Raad van Beroep, the College van Beroep voor het bedrijfsleven, the gerechtshoven and the rechtbanken |
+| `nl.bwb` | 46,922 | Dutch legislation with every consolidated version, see [wetten.overheid.nl](/sources/wetten-overheid/) |
+
+ECLIs listed without a text are passed over. Judgments of the European courts that Dutch decisions cite are in [CURIA](/sources/curia/) and [HUDOC](/sources/hudoc/); other countries are under [sources](/sources/).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

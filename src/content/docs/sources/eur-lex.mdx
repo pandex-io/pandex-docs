@@ -1,0 +1,124 @@
+---
+title: "EUR-Lex API for AI agents and developers"
+description: "EU regulations, directives and treaties from EUR-Lex and Cellar as JSON: every consolidated version, articles by number, citations linked. REST API and MCP server."
+sidebar:
+  label: "EUR-Lex (EU law)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+EU legislation in force, its consolidated versions and the treaties, read from the Publications Office's Cellar (the repository behind EUR-Lex) and served article by article over a REST API and an MCP server.
+
+## The official source
+
+[EUR-Lex](https://eur-lex.europa.eu) is the official site of EU law, run by the Publications Office of the European Union. The documents live in Cellar, its repository, which offers a SPARQL endpoint and a REST interface. Every act has a CELEX number (`32016R0679` for the GDPR), every consolidated version a CELEX number of its own (`02016R0679-20160504`), and every act exists in up to 24 languages.
+
+## Using it directly
+
+The data is open, and the work is in putting it together:
+
+- **Formats.** Acts come as Formex XML, XHTML, HTML or PDF, and which formats exist differs from act to act and year to year.
+- **Versions.** Each consolidation is a separate document. To know how an article read on a given day you find the consolidation in force that day and locate the article inside it.
+- **Structure.** Articles, paragraphs, annexes and recitals are marked up differently across formats and periods; splitting them reliably takes a parser per format.
+- **Citations.** References between acts and to case law are written as text; linking them to the passage they point at is left to you.
+
+## The same data from Pandex
+
+Pandex reads Cellar every night and serves each act split into articles, with every consolidated version and its dates. You ask by CELEX number, by a citation such as `32016R0679 art 17`, or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "32016R0679", "element": "17", "history": true}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "32016R0679", "element": "17", "history": True},
+)
+doc = r.json()
+print(doc["title"])
+print(doc["elements"][0]["text"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "32016R0679", "element": "17"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "id": "eu.legislation:32016R0679",
+  "title": "Regulation (EU) 2016/679 of the European Parliament and of the Council of 27 April 2016 on the protection of natural persons with regard to the processing of personal data ... (General Data Protection Regulation)",
+  "doc_type": "regulation",
+  "date": "2016-04-27",
+  "identifiers": ["celex=32016R0679", "eli=http://data.europa.eu/eli/reg/2016/679/oj"],
+  "versions": 48,
+  "cited_by": 82660,
+  "elements": [
+    {
+      "element": "art_17",
+      "label": "17 Right to erasure (‘right to be forgotten’)",
+      "path": "III Rights of the data subject › 3 Rectification and erasure › 17 Right to erasure (‘right to be forgotten’)",
+      "valid_from": "2016-04-27",
+      "valid_to": null,
+      "text": "1. The data subject shall have the right to obtain from the controller the erasure of personal data concerning him or her without undue delay ..."
+    }
+  ],
+  "history": [["2016-04-27", null]]
+}
+```
+
+`languages` lists the 24 languages the act is held in; pass `"lang": "de"` for the German text. Add `"at": "2018-01-01"` to read an article as it stood on a past day. To search instead of reading:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "right to erasure", "source": "eu.legislation", "limit": 3}'
+```
+
+Each hit is a passage with its document id, element, path, dates, whether it is in force and the address of the official copy.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `eu.legislation` | 55,843 | EU legislation in force, its consolidated versions and the treaties |
+| `eu.caselaw` | 42,108 | Judgments, orders and opinions of the Court of Justice and the General Court, see [CURIA](/sources/curia/) |
+| `eu.eba`, `eu.eba_qa` | 3,386 | EBA guidelines, technical standards, opinions and Single Rulebook Q&As |
+| `eu.esma` | 2,135 | ESMA guidelines, Q&As, opinions and technical standards |
+
+The same API holds the national law of the member states and of countries beyond Europe; see the [other sources](/sources/) and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

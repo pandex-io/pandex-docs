@@ -1,0 +1,126 @@
+---
+title: "Gesetze im Internet API for AI agents and developers"
+description: "German federal law (BGB, GG, StGB and every law in force) from gesetze-im-internet.de as JSON, § by §, with the court decisions that cite each section."
+sidebar:
+  label: "Gesetze im Internet (Germany)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+German federal laws and ordinances in force, read from Gesetze im Internet and served section by section over a REST API and an MCP server, each section linked to the federal court decisions that cite it.
+
+## The official source
+
+[Gesetze im Internet](https://www.gesetze-im-internet.de) is the Federal Office of Justice's site for German federal law, documented by juris. It publishes the current consolidated text of every federal law and ordinance in force: the BGB, the Grundgesetz, the StGB and some 6,000 others. Each law has an abbreviation (`bgb`) and a juris document number (`BJNR001950896`). Federal law is not protected by copyright (§ 5 UrhG).
+
+## Using it directly
+
+The texts are public, and the work is in putting them together:
+
+- **Formats.** Each law is offered as HTML, PDF, EPUB and a zipped XML file in the site's own schema; there is a table of contents of all laws to start from.
+- **Current text only.** The site shows the wording in force today; it keeps no earlier versions.
+- **Structure.** Sections, articles, annexes and the divisions above them are separate norms in the XML; rebuilding the tree is left to you.
+- **Citations.** Court decisions that cite a section are on another site ([Rechtsprechung im Internet](/sources/rechtsprechung-im-internet/)); linking them to the section is left to you.
+
+## The same data from Pandex
+
+Pandex reads Gesetze im Internet every night and serves each law split into its sections under its divisions. Reading a section gives the decisions of the federal courts that cite it, the leading ones first. You ask by abbreviation (`BGB`), by a citation such as `§ 823 BGB`, or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "BGB", "element": "823"}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "BGB", "element": "823"},
+)
+doc = r.json()
+print(doc["elements"][0]["text"])
+for case in doc["leading"]:
+    print(case["date"], case["title"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "BGB", "element": "823"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "id": "de.gii:BJNR001950896",
+  "title": "Bürgerliches Gesetzbuch",
+  "doc_type": "federal law",
+  "date": "1896-08-18",
+  "url": "https://www.gesetze-im-internet.de/bgb/",
+  "identifiers": ["abbr:de=BGB"],
+  "cited_by": 24787,
+  "elements": [
+    {
+      "element": "art_823",
+      "label": "823 Schadensersatzpflicht",
+      "path": "Buch 2 Recht der Schuldverhältnisse › Abschnitt 8 Einzelne Schuldverhältnisse › Titel 27 Unerlaubte Handlungen › 823 Schadensersatzpflicht",
+      "valid_from": "2026-11-20",
+      "valid_to": null,
+      "text": "§ 823\n(1) Wer vorsätzlich oder fahrlässig das Leben, den Körper, die Gesundheit, die Freiheit, das Eigentum oder ein sonstiges Recht eines anderen widerrechtlich verletzt, ist dem anderen zum Ersatz des daraus entstehenden Schadens verpflichtet. ..."
+    }
+  ],
+  "leading": [
+    { "id": "de.rii:KVRE416211601", "title": "BVerfG 1. Senat 3. Kammer, Nichtannahmebeschluss, 1 BvR 335/14, 1 BvR 1621/14, 1 BvR 1635/14, 1 BvR 2464/15, 2016-07-28", "relation": "cites", "to": ["art_823"] },
+    { "id": "de.rii:KORE314742012", "title": "BGH 6. Zivilsenat, Urteil, VI ZR 330/11, 2012-11-13", "relation": "cites", "to": ["art_823"] }
+  ],
+  "leading_total": 2682
+}
+```
+
+The source has no earlier versions, so the history of a section starts with the consolidation held (`valid_from`), not with the day it first took effect, and grows as the law changes. To search instead of reading:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "Kündigungsfrist Arbeitsverhältnis", "source": "de.gii", "limit": 2}'
+```
+
+Each hit is a section, such as `art_19` of the Bundeselterngeld- und Elternzeitgesetz or `art_621` of the BGB, with its path, its text, `"status": "in_force"` and the address of the official page.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `de.gii` | 5,985 | Every federal law and ordinance in force, in the consolidated text the Federal Office of Justice publishes, a law one document of its units (§§, articles, annexes) under its divisions. Left out: past versions (the site has only the current text), the Federal Law Gazette itself, administrative rules, translations, Land law, the images and PDFs of annexes. |
+
+German federal court decisions are on [Rechtsprechung im Internet](/sources/rechtsprechung-im-internet/). For Austria see [RIS](/sources/ris-austria/), for Switzerland [Fedlex](/sources/fedlex/); all [sources](/sources/) and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

@@ -1,0 +1,120 @@
+---
+title: "Find Case Law API for AI agents and developers"
+description: "UK judgments from Find Case Law (The National Archives) and the UK Supreme Court as JSON: by neutral citation, paragraph by paragraph, with citations. REST API and MCP."
+sidebar:
+  label: "Find Case Law (UK case law)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+Judgments of the UK courts and tribunals from Find Case Law, The National Archives' service, and of the UK Supreme Court, served by neutral citation and paragraph by paragraph, over a REST API and an MCP server.
+
+## The official source
+
+[Find Case Law](https://caselaw.nationalarchives.gov.uk) is the public record of judgments and decisions of the courts and tribunals of England and Wales and of the UK, kept by The National Archives. It covers the UK Supreme Court and the Privy Council from 2009, and the Court of Appeal, the High Court, the Upper Tribunals, the Employment Appeal Tribunal and other courts and tribunals from 2001, by court. Each judgment has an address built from its neutral citation (`uksc/2021/21` for `[2021] UKSC 21`) and is published as Akoma Ntoso XML; some decisions are held as PDF only.
+
+## Using it directly
+
+The service has a public API. What takes work:
+
+- **Two formats.** Most judgments are XML; some thirteen thousand decisions, most of them of the First-tier Tribunal, are PDF only and need their own extraction.
+- **Volume.** Close to a hundred thousand judgments to collect and keep current.
+- **Citations.** Judgments cite each other by neutral citation and by law report ("[1997] AC 191"); resolving those to the judgment, and statutes to the section, is left to you.
+- **Paragraphs.** Numbered paragraphs are what lawyers quote, so a search should return them, not whole judgments.
+
+## The same data from Pandex
+
+Pandex reads Find Case Law every night and serves each judgment split into its numbered paragraphs, with its court, date, neutral citation and the citations to and from it. You ask by neutral citation or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "[2021] UKSC 21"}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "[2021] UKSC 21"},
+)
+doc = r.json()
+print(doc["title"], doc["date"], doc["issuer"])
+for p in doc["elements"]:
+    print(p["element"], p["text"][:80])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "[2021] UKSC 21"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "id": "gb.caselaw:uksc/2021/21",
+  "title": "Khan v Meadows",
+  "doc_type": "judgment",
+  "issuer": "The Supreme Court",
+  "date": "2021-06-18",
+  "url": "https://caselaw.nationalarchives.gov.uk/uksc/2021/21",
+  "identifiers": ["neutral_citation=[2021] UKSC 21", "uri=https://caselaw.nationalarchives.gov.uk/id/uksc/2021/21"],
+  "cited_by": 24,
+  "elements": [
+    { "element": "hdr_u1", "text": "Trinity Term\n[2021] UKSC 21\nOn appeal from: [2019] EWCA Civ 152\nJUDGMENT\nKhan (Respondent) vMeadows (Appellant) ..." },
+    { "element": "p_1", "label": "para 1", "text": "A woman approaches a general medical practice for testing to establish whether she is a carrier of a hereditary disease. ..." },
+    { "element": "p_2", "label": "para 2", "text": "The legal issues are whether in the context of a claim for clinical negligence the court should follow the approach to ascertaining the scope of a defendant’s duty of care ..." }
+  ],
+  "next": "p_6"
+}
+```
+
+Long judgments come in pieces: pass `"from": "p_6"` to read on. `cited_by` counts the documents that cite this one; [`/v1/citations`](/api/operations/get_citations/) lists them. To search:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "pure economic loss duty of care", "source": "gb.caselaw", "limit": 3}'
+```
+
+The first hit is the paragraph of *Greenway & Ors v Johnson Matthey Plc* (`gb.caselaw:ewca/civ/2016/408`, Court of Appeal, 2016-04-28) headed "The claim in contract", with its Find Case Law address. Use `"court": "Supreme Court"` or `date_from` to narrow.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `gb.caselaw` | 97,778 | Every judgment and decision Find Case Law publishes: the UK Supreme Court and the Privy Council (2009 onwards), the Court of Appeal, the High Court, the Upper Tribunals, the Employment Appeal Tribunal and the other courts and tribunals on the service (2001 onwards, by court) |
+| `gb.uksc` | 1,246 | Every UK Supreme Court case page with a judgment, 2009 onwards, and its PDF |
+| `gb.legislation` | 96,506 | UK legislation, see [legislation.gov.uk](/sources/legislation-gov-uk/) |
+
+Left out: press summaries and the House of Lords, which is not on the service. Other countries are under [sources](/sources/).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

@@ -1,0 +1,127 @@
+---
+title: "e-Sbírka API for AI agents and developers"
+description: "Czech legislation from e-Sbírka with every consolidated version, and the decisions of the Czech courts (NS, NSS, Ústavní soud), as JSON. REST API and MCP server."
+sidebar:
+  label: "Czechia (e-Sbírka)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+Czech legislation from e-Sbírka with its consolidated versions, and the decisions of the Supreme Court, the Supreme Administrative Court, the Constitutional Court and the lower courts, served § by § over a REST API and an MCP server.
+
+## The official source
+
+[e-Sbírka](https://www.e-sbirka.cz), run by the Ministry of the Interior, is the electronic Collection of Laws and of International Treaties of the Czech Republic. It holds the acts of the Sbírka zákonů from 1918 and their consolidated versions; an act goes by its number (`89/2012 Sb.` for the Civil Code) and its ELI. Case law is published by each court: the Supreme Court (Nejvyšší soud) at rozhodnuti.nsoud.cz, the Supreme Administrative Court (Nejvyšší správní soud) in its own search, the Constitutional Court (Ústavní soud) in NALUS, and the decisions of the district, regional and high courts at rozhodnuti.justice.cz.
+
+## Using it directly
+
+The data is public, and the work is in putting it together:
+
+- **Versions.** Each consolidation of an act covers a period; finding how a § read on a given day means finding the version in force then.
+- **Structure.** Acts are divided into části, hlavy, díly and oddíly, then §§ with their odstavce and písmena; reading these out reliably takes a parser.
+- **Several publishers.** The four case-law databases each have their own format, fields and identifiers (case number, ECLI).
+- **Citations.** Decisions name provisions by their number in the Sbírka zákonů as text; linking them to the § they point at is left to you.
+
+## The same data from Pandex
+
+Pandex reads these sources every night and serves each act split into its §§, with every consolidated version and its dates. You ask by number (`89/2012 Sb.`), by ELI, or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "89/2012 Sb.", "element": "2910", "history": true}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "89/2012 Sb.", "element": "2910", "history": True},
+)
+doc = r.json()
+print(doc["title"])
+print(doc["elements"][0]["text"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "89/2012 Sb.", "element": "2910"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "id": "cz.esbirka:sb/2012/89",
+  "title": "Zákon č. 89/2012 Sb., občanský zákoník",
+  "doc_type": "zákon",
+  "date": "2012-02-03",
+  "in_force_from": "2012-03-22",
+  "url": "https://www.e-sbirka.cz/sb/2012/89",
+  "identifiers": ["eli=eli/cz/sb/2012/89", "number:cz=89/2012 Sb."],
+  "versions": 20,
+  "cited_by": 547072,
+  "elements": [
+    {
+      "element": "art_2910",
+      "label": "2910 Porušení zákona",
+      "path": "4 ČÁST ČTVRTÁ RELATIVNÍ MAJETKOVÁ PRÁVA › 3 HLAVA III ZÁVAZKY Z DELIKTŮ › Díl 1 Náhrada majetkové a nemajetkové újmy › Oddíl 2 Povinnost nahradit škodu › Pododdíl 1 Obecná ustanovení › 2910 Porušení zákona",
+      "valid_from": "2012-03-22",
+      "valid_to": null,
+      "text": "§ 2910\nŠkůdce, který vlastním zaviněním poruší povinnost stanovenou zákonem a zasáhne tak do absolutního práva poškozeného, nahradí poškozenému, co tím způsobil. ..."
+    }
+  ],
+  "history": [["2012-03-22", null]]
+}
+```
+
+`cited_by` counts the documents that cite the Civil Code. To search the Supreme Court's decisions:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "náhrada nemajetkové újmy", "source": "cz.ns", "limit": 2}'
+```
+
+Each hit is a passage with its document id, its court and case number as title (`Nejvyšší soud, 6 Tdo 519/2025`), its date and the address of the decision in the court's database.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `cz.esbirka` | 39,653 | Acts of the Sbírka zákonů from 1918, the Sbírka mezinárodních smluv and the Úřední list of 1945 to 1959, each consolidated version a version; acts never consolidated as promulgated |
+| `cz.ns` | 165,901 | Nejvyšší soud: decisions and opinions of its civil, commercial and criminal divisions from 1993 |
+| `cz.nss` | 172,305 | Nejvyšší správní soud from 2003, and the regional courts in administrative matters |
+| `cz.us` | 105,118 | Ústavní soud: judgments, resolutions and plenary opinions from 1993 (NALUS) |
+| `cz.justice` | 619,049 | District, regional and high courts, the decisions published at rozhodnuti.justice.cz from 2020 |
+
+The same API holds the law of [Poland](/sources/poland-isap/), [Austria](/sources/ris-austria/), [Germany](/sources/gesetze-im-internet/) and countries beyond Europe; see the [other sources](/sources/) and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

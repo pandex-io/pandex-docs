@@ -1,0 +1,126 @@
+---
+title: "legislation.gov.uk API for AI agents and developers"
+description: "UK legislation from legislation.gov.uk as JSON: Acts and statutory instruments, revised texts with every point-in-time version since 1991. REST API and MCP server."
+sidebar:
+  label: "legislation.gov.uk (UK law)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+UK legislation from legislation.gov.uk, the Acts and statutory instruments of the UK, Scotland, Wales and Northern Ireland, served section by section with every revised version and its dates, over a REST API and an MCP server.
+
+## The official source
+
+[legislation.gov.uk](https://www.legislation.gov.uk) is the official home of UK legislation, run by The National Archives. It holds Acts and instruments as enacted or made and, for much of the statute book, revised texts that take amendments into account. Every item has an address such as `ukpga/1996/18` (the Employment Rights Act 1996), and the site serves its data as XML, including Akoma Ntoso, alongside the web pages.
+
+## Using it directly
+
+The data is open and well documented. What takes work:
+
+- **Point in time.** Revised texts go back to 1 February 1991. To read a section as it stood on a day you request that day's version, and to list every version of one section you walk the changes yourself.
+- **Revision status.** Some items are revised, some are only as enacted, and amendments not yet applied are listed separately; your code has to tell which applies.
+- **Volume.** Close to a hundred thousand items across several legislatures, each with many versions.
+- **Citations.** People cite "s. 108 ERA 1996" or "SI 2012/989"; mapping those to items and sections is left to you.
+
+## The same data from Pandex
+
+Pandex reads legislation.gov.uk every night and serves each section with the period of its wording and the periods of all its versions. You ask by item address, by name or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "ukpga/1996/18", "element": "108", "history": true}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "ukpga/1996/18", "element": "108", "history": True},
+)
+doc = r.json()
+sec = doc["elements"][0]
+print(sec["label"], sec["valid_from"])
+print(sec["text"][:300])
+print(len(doc["history"]), "versions of this section")
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "ukpga/1996/18", "element": "108", "history": true}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text and history shortened):
+
+```json
+{
+  "id": "gb.legislation:ukpga/1996/18",
+  "title": "Employment Rights Act 1996",
+  "doc_type": "act",
+  "date": "1996-05-22",
+  "identifiers": ["legislation.gov.uk=ukpga/1996/18", "uri=http://www.legislation.gov.uk/id/ukpga/1996/18"],
+  "versions": 96,
+  "cited_by": 1394,
+  "elements": [
+    {
+      "element": "art_108",
+      "label": "108 Qualifying period of employment.",
+      "path": "X Unfair dismissal › I Right not to be unfairly dismissed › Exclusion of right › 108 Qualifying period of employment.",
+      "valid_from": "2020-12-31",
+      "valid_to": null,
+      "text": "(1) Section 94 does not apply to the dismissal of an employee unless he has been continuously employed for a period of not less than two years ending with the effective date of termination. ..."
+    }
+  ],
+  "history": [["1996-08-22", "1998-10-01"], ["1998-10-01", "1998-11-01"], "...", ["2016-05-04", "2020-12-31"], ["2020-12-31", null]],
+  "history_wording": [null, "changed", "changed", "...", "changed", "changed"]
+}
+```
+
+Section 108 has 25 periods; add `"at": "2005-01-01"` to read the one in force that day. To search:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "unfair dismissal qualifying period", "source": "gb.legislation", "limit": 3}'
+```
+
+The first hit is article 3 of the Unfair Dismissal and Statement of Reasons for Dismissal (Variation of Qualifying Period) Order 2012 (`uksi/2012/989`), with `"status": "in_force"` and its legislation.gov.uk address.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `gb.legislation` | 96,506 | Every item legislation.gov.uk holds as text: UK Public General, Local and historic Acts, Church Measures, UK statutory instruments, and the Acts and instruments of Scotland, Wales and Northern Ireland, each as the site holds it now and, of a revised item, as it stood on each day its text changed |
+| `gb.caselaw` | 97,778 | Judgments of the UK courts and tribunals, see [Find Case Law](/sources/find-case-law/) |
+| `gb.uksc` | 1,246 | UK Supreme Court judgments, see [Find Case Law](/sources/find-case-law/) |
+
+Left out: items held only as scanned PDF, unamended retained EU law (its text is in [EUR-Lex](/sources/eur-lex/)), draft instruments, impact assessments, the Welsh-language texts, and revised texts from before 1 February 1991. Other countries are under [sources](/sources/).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

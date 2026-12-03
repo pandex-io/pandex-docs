@@ -1,0 +1,136 @@
+---
+title: "French case law API (Cour de cassation, Conseil d'État) for AI agents and developers"
+description: "Decisions of the Cour de cassation, Conseil d'État, Conseil constitutionnel and courts of appeal as JSON, from the DILA open data, with the articles they cite linked."
+sidebar:
+  label: "French case law"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+The decisions of the French courts, read from the open data of the DILA and of the administrative courts, and served paragraph by paragraph over a REST API and an MCP server, with the code articles they cite linked.
+
+## The official source
+
+French case law is published in several official places. The DILA, publisher of [Légifrance](https://www.legifrance.gouv.fr), releases its case-law funds as open data: CASS and INCA (Cour de cassation), JADE (Conseil d'État and the administrative courts), CONSTIT (Conseil constitutionnel), CAPP (courts of appeal) and CNIL. The administrative courts publish their own decisions on [opendata.justice-administrative.fr](https://opendata.justice-administrative.fr). The Cour de cassation also runs Judilibre, its own search engine and API. Pandex reads the DILA funds and the administrative courts' open data; it does not use Judilibre.
+
+## Using it directly
+
+The data is open, and the work is in putting it together:
+
+- **Several funds.** Each court's decisions sit in a different fund, with its own archive files and its own XML layout.
+- **Identifiers.** A decision has a Légifrance id (`JURITEXT…`), a case number (pourvoi) and, for recent ones, an ECLI; matching them across funds is left to you.
+- **Structure.** Headnotes and the decision text come as fields of one XML record, which you split into readable passages yourself.
+- **Citations.** References to code articles are written as text ("article 1240 du code civil"); linking them to the article is left to you.
+
+## The same data from Pandex
+
+Pandex reads these funds every night and serves each decision split into paragraphs, its references linked to the articles of [Légifrance](/sources/legifrance/) they point at. So you can ask for the decisions that cite an article. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "préjudice moral", "cites": "art. 1240 Code civil", "jurisdiction": "fr", "kind": "decision", "date_from": "2020-01-01", "limit": 2}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/search",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={
+        "query": "préjudice moral",
+        "cites": "art. 1240 Code civil",
+        "jurisdiction": "fr",
+        "kind": "decision",
+        "date_from": "2020-01-01",
+        "limit": 2,
+    },
+)
+for hit in r.json()["hits"]:
+    print(hit["date"], hit["title"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `search` with the same arguments.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "hits": [
+    {
+      "id": "fr.dila_cass:JURITEXT000053345457",
+      "element": "txt_u1",
+      "title": "Cour de cassation, civile, Chambre commerciale, 7 janvier 2026, 24-18.085, Publié au bulletin",
+      "issuer": "Cour de cassation",
+      "date": "2026-01-07",
+      "url": "https://www.legifrance.gouv.fr/juri/id/JURITEXT000053345457",
+      "text": "CONCURRENCE DELOYALE OU ILLICITE - Préjudice - Etendue - Preuve - Charge - Applications diverses - Préjudice économique ..."
+    },
+    {
+      "id": "fr.dila_inca:JURITEXT000046651676",
+      "element": "p_10",
+      "title": "Cour de cassation, criminelle, Chambre criminelle, 15 novembre 2022, 21-87.000, Inédit",
+      "issuer": "Cour de cassation",
+      "date": "2022-11-15",
+      "url": "https://www.legifrance.gouv.fr/juri/id/JURITEXT000046651676",
+      "text": "Ils ne sont pas de nature à permettre l'admission du pourvoi au sens de l'article 567-1-1 du code de procédure pénale. ..."
+    }
+  ],
+  "total": 371
+}
+```
+
+Read a whole decision by its id or its ECLI:
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "ECLI:FR:CCASS:2026:CO00011"}'
+```
+
+The answer carries `"identifiers": ["case:fr=24-18085", "ecli=ECLI:FR:CCASS:2026:CO00011", "legifrance=JURITEXT000053345457"]` and the text paragraph by paragraph.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `fr.dila_cass` | 145,042 | Cour de cassation decisions published in its Bulletin, 1960 on, with headnotes |
+| `fr.dila_inca` | 388,535 | Cour de cassation decisions not published in the Bulletin, mostly 1982 on |
+| `fr.dila_jade` | 574,818 | Conseil d'État (1875 on) with Lebon headnotes, administrative courts of appeal, a selection of administrative tribunals, Tribunal des conflits |
+| `fr.ja_opendata` | 40,469 | Conseil d'État decisions and orders on opendata.justice-administrative.fr since June 2021 |
+| `fr.dila_constit` | 7,429 | Every decision of the Conseil constitutionnel since 1958 |
+| `fr.dila_capp` | 73,003 | Civil and criminal decisions of the courts of appeal selected for Légifrance |
+| `fr.dila_cnil` | 10,003 | CNIL deliberations and decisions with published text, since 1979 |
+
+Left out: what Judilibre alone publishes (among them non-admissions since 2020 and the full flow of appeal decisions), and the administrative courts of appeal and tribunals of opendata.justice-administrative.fr. See the [other sources](/sources/) and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

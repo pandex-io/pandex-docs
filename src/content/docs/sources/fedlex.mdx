@@ -1,0 +1,143 @@
+---
+title: "Fedlex API for AI agents and developers"
+description: "Swiss federal law from Fedlex (SR/RS) as JSON in German, French and Italian, every consolidation by article, plus Federal Supreme Court and cantonal decisions."
+sidebar:
+  label: "Fedlex (Switzerland)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+Swiss federal law with every consolidation of each act, read from Fedlex, and the decisions of the Federal Supreme Court and the cantonal courts, served over a REST API and an MCP server.
+
+## The official source
+
+[Fedlex](https://www.fedlex.admin.ch) is the Federal Chancellery's platform for Swiss federal law. Its Classified Compilation (SR/RS) holds every act in force, consolidated, in German, French and Italian, some in Romansh and English, as Akoma Ntoso XML or PDF. An act has an SR number (`220` for the Code of Obligations) and an ELI (`eli/cc/27/317_321_377`). Fedlex publishes its data through a SPARQL endpoint. The decisions of the Federal Supreme Court and of the cantonal courts are collected by [entscheidsuche.ch](https://entscheidsuche.ch). Swiss laws and decisions are not protected by copyright (Art. 5 Swiss Copyright Act).
+
+## Using it directly
+
+The data is open, and the work is in putting it together:
+
+- **Linked data.** Acts, their consolidations, their language versions and their files are separate resources in a graph; you query SPARQL to find the file you want.
+- **Formats.** A consolidation comes as Akoma Ntoso XML when it has one, and as PDF otherwise.
+- **Versions.** Each consolidation is a separate file; to read an article as it stood on a day you find the consolidation in force that day.
+- **Court decisions.** Each court publishes in its own format; references to "Art. 41 OR" are written as text, and linking them is left to you.
+
+## The same data from Pandex
+
+Pandex reads Fedlex and entscheidsuche.ch every night and serves each act split into articles, with every consolidation as a version, in each language held. You ask by id, by words, or by a citation. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "ch.fedlex:cc/27/317_321_377", "element": "41", "lang": "de", "history": true}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "ch.fedlex:cc/27/317_321_377", "element": "41", "lang": "de", "history": True},
+)
+doc = r.json()
+print(doc["elements"][0]["text"])
+print(len(doc["history"]), "periods")
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments.
+
+</TabItem>
+</Tabs>
+
+Article 41 of the Code of Obligations in German. An excerpt of the answer (path and history shortened):
+
+```json
+{
+  "id": "ch.fedlex:cc/27/317_321_377",
+  "title": "Loi fédérale du 30 mars 1911 complétant le Code civil suisse (Livre cinquième: Droit des obligations)",
+  "doc_type": "Loi fédérale",
+  "date": "1911-03-30",
+  "url": "https://fedlex.data.admin.ch/eli/cc/27/317_321_377",
+  "lang": "de",
+  "languages": ["fr", "de", "en", "it", "rm"],
+  "identifiers": ["abbr:ch=CO", "abbr:ch=DO", "abbr:ch=OR", "eli=eli/cc/27/317_321_377", "sr=220"],
+  "versions": 212,
+  "cited_by": 74889,
+  "elements": [
+    {
+      "element": "art_41",
+      "label": "article 41",
+      "path": "Erste Abteilung: Allgemeine Bestimmungen › ... › A. Haftung im Allgemeinen › I. Voraussetzungen der Haftung › article 41",
+      "valid_from": "2021-01-01",
+      "valid_to": null,
+      "text": "Art. 41\n1 Wer einem andern widerrechtlich Schaden zufügt, sei es mit Absicht, sei es aus Fahrlässigkeit, wird ihm zum Ersatze verpflichtet.\n2 Ebenso ist zum Ersatze verpflichtet, wer einem andern in einer gegen die guten Sitten verstossenden Weise absichtlich Schaden zufügt."
+    }
+  ],
+  "history": [["2000-01-01", "2000-04-01"], ["2000-05-01", "2001-05-01"], "...", ["2020-01-01", "2021-01-01"], ["2021-01-01", null]],
+  "history_wording": [null, "unchanged", "unchanged", "...", "changed", "changed"]
+}
+```
+
+`history` has a period per consolidation held, and `history_wording` says whether the article's words changed in it. To search the Federal Supreme Court:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "Haftung Werkeigentümer Art. 58 OR", "source": "ch.bger,ch.bge", "limit": 2}'
+```
+
+```json
+{
+  "hits": [
+    {
+      "id": "ch.bge:CH_BGE_005_BGE-121-III-448_1995-11-21",
+      "element": "p_1",
+      "title": "Bundesgericht (BGE) Teil III 21.11.1995 BGE 121 III 448",
+      "doc_type": "leading case",
+      "date": "1995-11-21",
+      "url": "https://entscheidsuche.ch/docs/CH_BGE/CH_BGE_005_BGE-121-III-448_1995-11-21.html",
+      "text": "Der Kläger stützt seine Ansprüche gegen die Beklagte auf die Werkeigentümerhaftung gemäss Art. 58 OR. ..."
+    }
+  ],
+  "total": 51
+}
+```
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `ch.fedlex` | 5,396 | Every act of the Classified Compilation in force, with every consolidation that has a file, in German, French and Italian, and Romansh and English where published; treaties (SR 0.*) included. Left out: acts no longer in force, the Official Compilation (AS), the Federal Gazette (BBl). |
+| `ch.bge` | 21,435 | Leading cases in the official reports (BGE/ATF/DTF), from volume 80 (1954) |
+| `ch.bger` | 180,138 | Federal Supreme Court judgments, decisions and orders since 2000 |
+| `ch-ag` … `ch-zh` (26 sources) | 404,321 | Decisions of the courts of 21 cantons, through entscheidsuche.ch |
+
+Each canton can be asked alone (`"jurisdiction": "ch-zh"`). For Germany see [Gesetze im Internet](/sources/gesetze-im-internet/), for Austria [RIS](/sources/ris-austria/); all [sources](/sources/) and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

@@ -1,0 +1,142 @@
+---
+title: "US case law API (CourtListener data) for AI agents and developers"
+description: "Over 10 million US federal and state court opinions from CourtListener's bulk data, searchable by passage with citations and court filters, over REST and MCP."
+sidebar:
+  label: "US case law (CourtListener)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+Opinions of the federal and state courts of the United States, from CourtListener's bulk data, served passage by passage over a REST API and an MCP server.
+
+## The source
+
+US courts publish their opinions on many separate sites, and there is no single official collection of them all. Pandex takes US case law from [CourtListener](https://www.courtlistener.com), the collection of the Free Law Project, a non-profit. It is not a court site: it gathers opinions from the courts' own sites and from earlier collections such as the Caselaw Access Project's reporters, and publishes them as bulk data under CC0 (the opinions themselves are public domain). Each case is a "cluster" with a numeric id, its citations in the reporters and its docket number.
+
+## Using it directly
+
+CourtListener offers a REST API and bulk downloads. For an agent that needs the text:
+
+- **Size.** The bulk data covers millions of opinions; loading it means importing large files into a database of your own.
+- **Structure.** A case is spread over several records (the docket, the cluster, each opinion), which have to be joined to get one readable decision.
+- **Passages.** Search finds cases; an agent that needs the paragraph that answers a question has to split and index the opinion texts itself.
+
+## The same data from Pandex
+
+Pandex holds every opinion in CourtListener's bulk data as one document per case: name, court, date, docket number, reporter citations, judges, then each opinion (the court's, concurring and dissenting) with its author. Search returns the passages themselves, with how often each case is cited. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "qualified immunity clearly established", "source": "us.courtlistener", "court": "Supreme Court", "limit": 3}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/search",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={
+        "query": "qualified immunity clearly established",
+        "source": "us.courtlistener",
+        "court": "Supreme Court",
+        "limit": 3,
+    },
+)
+for hit in r.json()["hits"]:
+    print(hit["date"], hit["title"], hit["issuer"], hit["cited_by"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `search` with the same arguments: `{"query": "qualified immunity clearly established", "source": "us.courtlistener", "court": "Supreme Court"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "hits": [
+    {
+      "id": "us.courtlistener:4374579",
+      "element": "p_u166",
+      "title": "White v. Pauly, 580 U.S. 73 (2017)",
+      "path": "Opinion of the court, per curiam",
+      "doc_type": "published opinion",
+      "issuer": "Supreme Court of the United States",
+      "date": "2017-01-09",
+      "url": "https://www.courtlistener.com/opinion/4374579/white-v-pauly/",
+      "cited_by": 2513,
+      "text": "Qualified immunity attaches when an official's conduct \" 'does not violate clearly established statutory or constitutional rights of which a reasonable person would have known.' \" ..."
+    },
+    {
+      "id": "us.courtlistener:145918",
+      "title": "Pearson v. Callahan, 555 U.S. 223 (2009)",
+      "path": "Opinion, Alito",
+      "issuer": "Supreme Court of the United States",
+      "date": "2009-01-21",
+      "cited_by": 13725
+    }
+  ],
+  "total": 4737
+}
+```
+
+`court` matches words in the court's name, so "Supreme Court" also finds state supreme courts; the third hit here is from the South Dakota Supreme Court. To read a case:
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "us.courtlistener:145918", "max_tokens": 400}'
+```
+
+```json
+{
+  "id": "us.courtlistener:145918",
+  "title": "Pearson v. Callahan, 555 U.S. 223 (2009)",
+  "doc_type": "published opinion",
+  "issuer": "Supreme Court of the United States",
+  "date": "2009-01-21",
+  "identifiers": ["case:us=07-751", "courtlistener=145918", "report:us=129 S. Ct. 808", "report:us=172 L. Ed. 2d 565", "report:us=2009 U.S. LEXIS 591", "report:us=555 U.S. 223"],
+  "cited_by": 13725,
+  "next": "hdr_u1+151"
+}
+```
+
+Pass `next` as `from` to read on, or raise `max_tokens` up to 8000.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `us.courtlistener` | 10,172,199 | Every opinion in CourtListener's bulk data: the Supreme Court, the courts of appeals, the district, bankruptcy and special federal courts, and the supreme and appellate courts of the states and territories |
+
+Left out: PACER (RECAP) dockets and filings that hold no opinion, oral arguments, and judges' financial disclosures. US statutes and regulations are on [US Code, eCFR and Federal Register](/sources/us-legislation/); the other countries are on the [sources](/sources/) page and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

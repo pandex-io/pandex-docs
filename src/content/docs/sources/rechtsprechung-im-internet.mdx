@@ -1,0 +1,128 @@
+---
+title: "Rechtsprechung im Internet API for AI agents and developers"
+description: "Decisions of the German federal courts (BVerfG, BGH, BVerwG, BFH, BAG, BSG, BPatG) as JSON, by ECLI or file number, with the statutes they cite linked."
+sidebar:
+  label: "Rechtsprechung im Internet"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+The decisions of the German federal courts, read from Rechtsprechung im Internet and the courts' own sites, and served paragraph by paragraph over a REST API and an MCP server, with the sections of the laws they cite linked.
+
+## The official source
+
+[Rechtsprechung im Internet](https://www.rechtsprechung-im-internet.de) is the Federal Ministry of Justice's portal for the decisions of the federal courts, documented by juris: the Bundesverfassungsgericht, the Bundesgerichtshof, the Bundesverwaltungsgericht, the Bundesfinanzhof, the Bundesarbeitsgericht, the Bundessozialgericht, the Bundespatentgericht and the Joint Senate, from 2010. Older decisions are on the courts' own sites. A decision has a file number (`VI ZR 258/18`) and an ECLI (`ECLI:DE:BGH:2021:291121UVIZR258.18.1`). Court decisions are not protected by copyright (§ 5 UrhG).
+
+## Using it directly
+
+The texts are public, and the work is in putting them together:
+
+- **Several sites.** Decisions from 2010 are on the portal; earlier ones are on each court's site, in other formats (the BGH's as PDF).
+- **Formats.** The portal offers each decision as a zipped XML file in its own schema; headnotes, tenor, facts and reasons are separate fields.
+- **Citations.** References to statutes ("§ 823 BGB") and to other decisions are written in the text; linking them is left to you.
+
+## The same data from Pandex
+
+Pandex reads the portal and the courts' sites every night and serves each decision split into passages, its references linked to the sections of [Gesetze im Internet](/sources/gesetze-im-internet/) and to other decisions. You ask by ECLI, by file number or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "Geldentschädigung Persönlichkeitsrecht", "source": "de.rii", "court": "BGH", "limit": 2}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/search",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"query": "Geldentschädigung Persönlichkeitsrecht", "source": "de.rii", "court": "BGH", "limit": 2},
+)
+for hit in r.json()["hits"]:
+    print(hit["date"], hit["title"])
+    print(hit["text"][:200])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `search` with the same arguments.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "hits": [
+    {
+      "id": "de.rii:KORE305312021",
+      "element": "hdr_u1",
+      "title": "BGH 6. Zivilsenat, Teilurteil, VI ZR 258/18, 2021-11-29",
+      "doc_type": "Teilurteil",
+      "issuer": "BGH",
+      "date": "2021-11-29",
+      "url": "http://www.rechtsprechung-im-internet.de/jportal/?quelle=jlink&docid=jb-KORE305312021&psml=bsjrsprod.psml&max=true",
+      "text": "Persönlichkeitsrechtsverletzung: Vererblichkeit des Anspruchs auf Geldentschädigung\nDer Anspruch auf Geldentschädigung wegen Persönlichkeitsrechtsverletzung wird grundsätzlich erst mit Rechtskraft ..."
+    }
+  ],
+  "total": 42
+}
+```
+
+Read the decision with `get_document` and its id or ECLI (`{"id": "ECLI:DE:BGH:2021:291121UVIZR258.18.1"}`). To see what it cites:
+
+```bash
+curl -s https://api.pandex.io/v1/citations \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "ECLI:DE:BGH:2021:291121UVIZR258.18.1", "direction": "out", "limit": 3}'
+```
+
+```json
+{
+  "id": "de.rii:KORE305312021",
+  "direction": "out",
+  "total": 8,
+  "held": [
+    { "id": "de.gii:BJNR001950896", "title": "BGB", "relation": "cites", "to": ["art_1922", "art_253", "art_823"], "n": 3 },
+    { "id": "de.gii:BJNR000010949", "title": "GG", "relation": "cites", "to": ["art_1", "art_2"], "n": 2 }
+  ]
+}
+```
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `de.rii` | 85,262 | Every decision the federal courts have put on rechtsprechung-im-internet.de, from 2010: the seven federal courts and the Joint Senate |
+| `de.bgh` | 29,928 | Bundesgerichtshof decisions of 2000 to 2009 from the court's own database, every senate |
+| `de.bverwg` | 27,905 | Every Bundesverwaltungsgericht decision on the court's site, from 2002 |
+| `de.bverfg` | 1,003 | Bundesverfassungsgericht decisions of the official collection (BVerfGE) the court has put online, from 1951 |
+
+Left out: decisions before 2010 other than those above (the BGH's from 2000, the BVerwG's from 2002, the BVerfG's official collection), and English translations. See [Gesetze im Internet](/sources/gesetze-im-internet/) for the statutes, the [other sources](/sources/) and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

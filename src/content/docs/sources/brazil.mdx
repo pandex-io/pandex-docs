@@ -1,0 +1,138 @@
+---
+title: "Brazilian law API (Normas.leg.br, LexML, STF, STJ) for AI agents and developers"
+description: "Brazilian federal legislation from Normas.leg.br with every version of each article, and STF, STJ and TST case law, as JSON over a REST API and an MCP server."
+sidebar:
+  label: "Brazil (Normas.leg.br, STF, STJ)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+Brazilian federal legislation from Normas.leg.br, article by article and version by version, and the case law of the STF, the STJ and the TST, served over a REST API and an MCP server.
+
+## The official source
+
+[Normas.leg.br](https://normas.leg.br) publishes the federal norms of the Senate's catalogue of legislation, from the Constitution of 1988 and the codes to ordinary laws, decree-laws and provisional measures. Each norm is named by its LexML URN, the identifier scheme of Brazil's LexML network, such as `urn:lex:br:federal:lei:2002-01-10;10406` for the Civil Code. The courts publish their own decisions: the STF through its case-law search (jurisprudencia.stf.jus.br), the STJ through its open-data portal (dadosabertos.web.stj.jus.br), the TST through its case-law search.
+
+## Using it directly
+
+The data is public, and the work is in joining it up:
+
+- **Versions.** Norms the Congress has structured carry every wording of each article; others are a consolidated or published text. Telling the two apart, and reading an article as it stood on a day, is left to you.
+- **One portal per court.** The STF, STJ and TST each publish in their own way, with their own fields and identifiers. The STJ's open data, for example, comes as files day by day.
+- **Volume.** The STJ alone has published millions of decisions since 2008; keeping a current copy means reading new files every day.
+
+## The same data from Pandex
+
+Pandex reads these sources every night and serves each norm split into articles, with every version the Congress has structured, and each decision with its case, court and date. You ask by id, by citation or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "br.normas_leg:LEI-10406-2002-01-10", "element": "186", "history": true}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "br.normas_leg:LEI-10406-2002-01-10", "element": "186", "history": True},
+)
+doc = r.json()
+print(doc["title"], doc["versions"])
+print(doc["elements"][0]["text"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "br.normas_leg:LEI-10406-2002-01-10", "element": "186"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer:
+
+```json
+{
+  "id": "br.normas_leg:LEI-10406-2002-01-10",
+  "title": "Lei nº 10.406, de 10 de janeiro de 2002",
+  "doc_type": "Lei",
+  "issuer": "Congresso Nacional",
+  "date": "2002-01-10",
+  "url": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2002-01-10;10406",
+  "identifiers": ["abbr:br=CC", "urn=urn:lex:br:federal:lei:2002-01-10;10406"],
+  "versions": 68,
+  "elements": [
+    {
+      "element": "art_186",
+      "label": "article 186",
+      "path": "PARTE GERAL › LIVRO III Dos Fatos Jurídicos › TÍTULO III Dos Atos Ilícitos › article 186",
+      "valid_from": "2002-01-10",
+      "valid_to": null,
+      "text": "Art. 186. Aquele que, por ação ou omissão voluntária, negligência ou imprudência, violar direito e causar dano a outrem, ainda que exclusivamente moral, comete ato ilícito."
+    }
+  ],
+  "history": [["2002-01-10", null]]
+}
+```
+
+`history` lists the periods of every wording of the article; this one has not changed since 2002, while the code as a whole has 68 versions. To search the STJ's decisions:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "dano moral consumidor", "source": "br.stj", "limit": 3}'
+```
+
+Each hit is a passage with its decision, court and date:
+
+```json
+{
+  "id": "br.stj:122308106",
+  "element": "p_3",
+  "title": "EAREsp 1690845, ACORDAO",
+  "doc_type": "ACORDAO",
+  "issuer": "Superior Tribunal de Justiça",
+  "date": "2021-03-09",
+  "text": "a ingestão de seu conteúdo, dá direito à compensação por dano moral, dada a ofensa ao direito fundamental à alimentação adequada, ..."
+}
+```
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `br.normas_leg` | 37,032 | Every federal norm of the Senate's catalogue: the Constitution, amendments, codes, laws, decree-laws, provisional measures; article by article with every version where the Congress has structured it |
+| `br.normas_decretos` | 172,845 | Presidential decrees from 1889 on, legislative decrees and the resolutions of the Senate, the Chamber and the Congress |
+| `br.stf` | 1,139,202 | Supremo Tribunal Federal: judgments, decisions of a single justice and súmulas |
+| `br.stj` | 2,213,632 | Superior Tribunal de Justiça: judgments and final decisions from 2021 on |
+| `br.stj_2008` | 2,253,879 | Superior Tribunal de Justiça: the same, 2008 to 2020 |
+| `br.tst` | 1,292 | Tribunal Superior do Trabalho: súmulas, orientações jurisprudenciais and precedentes normativos |
+
+The same API holds the law of other countries; see the [other sources](/sources/) and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

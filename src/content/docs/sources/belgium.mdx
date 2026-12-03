@@ -1,0 +1,123 @@
+---
+title: "Justel and Juportal API for AI agents and developers"
+description: "Belgian legislation from Justel and case law from Juportal, the Conseil d'État and the Constitutional Court as JSON, in French and Dutch. REST API and MCP server."
+sidebar:
+  label: "Justel and Juportal (Belgium)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+Belgian consolidated legislation from Justel, and the case law of the Belgian courts from Juportal, the Conseil d'État and the Constitutional Court, in French and Dutch, over a REST API and an MCP server.
+
+## The official source
+
+[Justel](https://www.ejustice.just.fgov.be) is the database of consolidated Belgian legislation kept by the SPF Justice alongside the Moniteur belge / Belgisch Staatsblad: the Constitution, federal laws, regional and community decrees, Brussels ordinances and arrêtés, in French and Dutch. Each text has a numac (`1994021048` is the coordinated Constitution) and an ELI. [Juportal](https://juportal.be) is the SPF Justice's public case-law database, with decisions of the Cour de cassation, the courts of appeal and labour courts, the tribunals and other bodies, each under its ECLI. The Conseil d'État and the Constitutional Court publish their judgments as well.
+
+## Using it directly
+
+Everything is public, spread over several sites. What takes work:
+
+- **Several sources.** Legislation, ordinary case law, administrative case law and constitutional case law each come from a different site with its own layout.
+- **Two languages.** A text exists in French and in Dutch at two ELI addresses (`/eli/loi/...`, `/eli/wet/...`); keeping them paired is up to you.
+- **Structure.** Articles in Justel sit under books, titles and chapters in HTML pages, with amendment notes in the text.
+- **Decisions.** Juportal pages hold the decision with its summaries and thesaurus terms; the Conseil d'État publishes PDFs.
+
+## The same data from Pandex
+
+Pandex reads all four every night and serves them with one schema: legislation article by article, decisions paragraph by paragraph, in the language asked for. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "be.justel:1994021048", "element": "10"}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "be.justel:1994021048", "element": "10", "lang": "nl"},
+)
+doc = r.json()
+print(doc["languages"])
+print(doc["elements"][0]["text"][:300])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "be.justel:1994021048", "element": "10"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "id": "be.justel:1994021048",
+  "title": "17 FEVRIER 1994. - La Constitution coordonnée. (NOTE : Consultation des versions antérieures à partir du 19-04-1996 et mise à jour au 24-07-2026)",
+  "doc_type": "constitution",
+  "url": "https://www.ejustice.just.fgov.be/eli/constitution/1994/02/17/1994021048/justel",
+  "languages": ["fr", "nl"],
+  "identifiers": [
+    "eli=https://www.ejustice.just.fgov.be/eli/constitution/1994/02/17/1994021048/justel",
+    "eli=https://www.ejustice.just.fgov.be/eli/grondwet/1994/02/17/1994021048/justel",
+    "numac:be=1994021048"
+  ],
+  "elements": [
+    {
+      "element": "art_10",
+      "label": "article 10",
+      "text": "Il n'y a dans l'Etat aucune distinction d'ordres.\nLes Belges sont égaux devant la loi; seuls ils sont admissibles aux emplois civils et militaires, ..."
+    }
+  ]
+}
+```
+
+With `"lang": "nl"` the same article comes in Dutch: "Er is in de Staat geen onderscheid van standen. De Belgen zijn gelijk voor de wet; ...". Justel texts are held in their current consolidated wording. To search the case law:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "licenciement abusif", "source": "be.juportal", "limit": 3}'
+```
+
+The first hit is a paragraph of the conclusions of the Ministère public before the Cour de cassation of 3 February 2014 (`be.juportal:ECLI:BE:CASS:2014:CONC.20140203.2`), with its Juportal address. Use `"jurisdiction": "be"` to search legislation and all courts at once.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `be.justel` | 99,040 | Consolidated Belgian legislation, federal, regional and community: the Constitution, laws, decrees, ordinances and arrêtés, one document per numac, in its current consolidated text in French and Dutch |
+| `be.juportal` | 123,150 | Every decision Juportal holds with its text: the Cour de cassation and its advocates general, courts of appeal and labour courts, tribunals, and the other bodies it publishes |
+| `be.conseiletat` | 115,308 | Every judgment of the Conseil d'État's administrative litigation section its search lists, 1994 onwards, in the language it was given in |
+| `be.courconstitutionnelle` | 5,801 | Every judgment of the Constitutional Court (the Cour d'arbitrage until 2007) from 1985, in French, Dutch and, where there is one, German |
+
+Left out: acts that only amend others, the archived earlier consolidations, the German translations of legislation, and the opinions of the Conseil d'État's legislation section. Neighbouring countries: [Légifrance](/sources/legifrance/), [wetten.overheid.nl](/sources/wetten-overheid/), [Legilux](/sources/legilux/); all under [sources](/sources/).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

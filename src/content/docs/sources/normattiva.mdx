@@ -1,0 +1,127 @@
+---
+title: "Normattiva API for AI agents and developers"
+description: "Italian state legislation from Normattiva as JSON: every act since 1861 in every version, articles by number, plus Italian court decisions. REST API and MCP server."
+sidebar:
+  label: "Normattiva (Italian law)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+The state legislation of Italy from Normattiva, each act with its text as published and every consolidated version since, served article by article over a REST API and an MCP server, together with the Gazzetta Ufficiale and the decisions of the Italian courts.
+
+## The official source
+
+[Normattiva](https://www.normattiva.it) is the official database of Italian state legislation, run for the Presidenza del Consiglio dei Ministri with the Istituto Poligrafico e Zecca dello Stato (IPZS). It holds acts from 1861 to today: the Constitution, laws, decreti-legge, decreti legislativi, regi decreti, presidential and ministerial decrees, and the codes. Each act is identified by a URN (`urn:nir:stato:decreto.legislativo:2003-06-30;196`) and by a codice redazionale (`003G0218`), and is marked up in Akoma Ntoso.
+
+## Using it directly
+
+The data is public. To use it in software you handle:
+
+- **Versions.** An act has its original text and a series of consolidated texts (*multivigenza*), each valid from a given day. Reading an article as it stood on a date means choosing among them.
+- **Amendment markers.** Consolidated texts mark inserted and changed words inline, as `(( ... ))`, with notes; keep that in mind when you compare wordings.
+- **Names.** Acts are cited by type, date and number ("d.lgs. 196/2003"), not by URN.
+- **References.** Citations of other acts and articles are marked in the XML; linking them to their targets is left to you.
+
+## The same data from Pandex
+
+Pandex reads Normattiva every night and serves each article with the period of its wording and the periods of all its versions. You ask by id or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "it.normattiva:003G0218", "element": "2-ter", "history": true}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "it.normattiva:003G0218", "element": "2-ter", "history": True},
+)
+doc = r.json()
+print(doc["title"])
+print(doc["elements"][0]["text"][:300])
+print(doc["history"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "it.normattiva:003G0218", "element": "2-ter"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "id": "it.normattiva:003G0218",
+  "title": "Codice in materia di protezione dei dati personali.",
+  "doc_type": "DECRETO LEGISLATIVO",
+  "date": "2003-06-30",
+  "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2003-06-30;196",
+  "identifiers": ["it.act=stato/2003-06-30/196", "uri=/akn/it/act/decreto_legislativo/stato/2003-06-30/196/!main", "urn:nir=urn:nir:stato:decreto.legislativo:2003-06-30;196"],
+  "versions": 50,
+  "cited_by": 695,
+  "elements": [
+    {
+      "element": "art_2-ter",
+      "label": "2-ter (Base giuridica per il trattamento di dati personali effettuato per l'esecuzione di un compito di interesse pubblico o connesso all'esercizio di pubblici poteri)",
+      "valid_from": "2021-12-08",
+      "valid_to": null,
+      "text": "1. La base giuridica prevista dall'articolo 6, paragrafo 3, lettera b), del regolamento e' costituita ((...)) da una norma di legge o ((...)) di regolamento ((o da atti amministrativi generali)). ..."
+    }
+  ],
+  "history": [["2018-09-19", "2021-10-09"], ["2021-10-09", "2021-12-08"], ["2021-12-08", null]],
+  "history_wording": [null, "changed", "changed"]
+}
+```
+
+Add `"at": "2020-01-01"` to read the wording in force that day. To search, in Italian:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "licenziamento giusta causa", "source": "it.normattiva", "limit": 3}'
+```
+
+The first hit is article 5 of the Legge 15 luglio 1966, n. 604 (*Norme sui licenziamenti individuali*), with `"status": "in_force"` and its Normattiva address. Some older acts, among them the Codice civile, are held as numbered blocks of text rather than one element per article; search finds their articles all the same.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `it.normattiva` | 200,139 | Every act of the State Normattiva holds, from 1861, in force and repealed: its text as published and each consolidated text since |
+| `it.gazzettaufficiale` | 8,505 | Every issue of the Gazzetta Ufficiale, Serie Generale, from 1999, one document per issue |
+| `it.cortecostituzionale` | 22,444 | Every decision of the Corte costituzionale since 1956 (open data) |
+| `it.cassazione` | 366,005 | Civil and criminal judgments and orders of the Corte di cassazione of the last five years (SentenzeWeb) |
+| `it.giustizia_amministrativa` | 405,526 | Judgments of the Consiglio di Stato, the CGA of Sicily and the regional administrative courts, from 2017 |
+
+Left out: the acts of the Regions, the Gazzetta's other series and supplements, and the Cassazione's massime and older decisions. EU law is in [EUR-Lex](/sources/eur-lex/); other countries are under [sources](/sources/).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

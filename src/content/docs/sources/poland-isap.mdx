@@ -1,0 +1,129 @@
+---
+title: "ISAP API (Polish legislation) for AI agents and developers"
+description: "Polish legislation from ISAP and the Sejm's ELI API as JSON: every act of the Dziennik Ustaw and Monitor Polski, article by article, over a REST API and MCP server."
+sidebar:
+  label: "ISAP (Poland)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+Every act of Poland's official journals, the Dziennik Ustaw and the Monitor Polski, as published, read from the Sejm's ELI API and served article by article over a REST API and an MCP server.
+
+## The official source
+
+[ISAP](https://isap.sejm.gov.pl), the Internet System of Legal Acts (Internetowy System Aktów Prawnych), is run by the Chancellery of the Sejm. It lists the acts published in the Dziennik Ustaw (from 1918) and the Monitor Polski (from 1930), with their texts and their status. The Sejm also offers the same acts through an ELI API at [api.sejm.gov.pl](https://api.sejm.gov.pl/eli_pl.html). An act goes by its gazette, year and position: the Civil Code is `Dz.U. 1964 nr 16 poz. 93`, in ELI form `DU/1964/93`. Official texts are not protected by copyright in Poland.
+
+## Using it directly
+
+The data is open, and the work is in turning it into text an agent can read:
+
+- **Formats.** An act's text is HTML where the Sejm gives one, and otherwise a PDF; older acts may be scans.
+- **Consolidated texts.** A consolidated text (tekst jednolity) is published as an announcement (obwieszczenie) of its own in the gazette, not as a new version of the act; finding the latest one is left to you.
+- **Structure.** Splitting a PDF or HTML text into articles, paragraphs and titles reliably takes a parser.
+- **Citations.** References between acts are written as text; linking them to the act they point at is left to you.
+
+## The same data from Pandex
+
+Pandex reads the ELI API every night and serves each act split into its articles, with its gazette reference and the address of its ISAP page. You ask by id and article, or search by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "pl.isap:DU/1964/93", "element": "415"}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "pl.isap:DU/1964/93", "element": "415"},
+)
+doc = r.json()
+print(doc["title"], doc["identifiers"])
+print(doc["elements"][0]["text"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "pl.isap:DU/1964/93", "element": "415"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer:
+
+```json
+{
+  "id": "pl.isap:DU/1964/93",
+  "title": "Ustawa z dnia 23 kwietnia 1964 r. - Kodeks cywilny.",
+  "doc_type": "Ustawa",
+  "date": "1964-04-23",
+  "url": "https://isap.sejm.gov.pl/isap.nsf/DocDetails.xsp?id=WDU19640160093",
+  "identifiers": ["eli=DU/1964/93", "gazette:pl=Dz.U. 1964 nr 16 poz. 93"],
+  "cited_by": 256,
+  "elements": [
+    {
+      "element": "art_415",
+      "label": "article 415",
+      "path": "Tytuł VI Czyny niedozwolone › article 415",
+      "text": "Kto z winy swej wyrządził drugiemu szkodę, obowiązany jest do jej naprawienia."
+    }
+  ]
+}
+```
+
+This is the act as published in 1964. Consolidated texts are their own documents: search finds them as `Obwieszczenie` alongside the acts.
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "naprawienie szkody", "source": "pl.isap", "limit": 3}'
+```
+
+```json
+{
+  "id": "pl.isap:DU/2017/1132",
+  "element": "art_11",
+  "title": "Ustawa z dnia 21 kwietnia 2017 r. o roszczeniach o naprawienie szkody wyrządzonej przez naruszenie prawa konkurencji",
+  "path": "Rozdział 3 Zasady dochodzenia roszczeń o naprawienie szkody wyrządzonej przez naruszenie prawa › article 11",
+  "doc_type": "Ustawa",
+  "date": "2017-04-21",
+  "status": "in_force",
+  "text": "Sprawy o naprawienie szkody wyrządzonej przez naruszenie prawa konkurencji należą\ndo właściwości sądów okręgowych."
+}
+```
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `pl.isap` | 164,949 | Every act of the Dziennik Ustaw (1918 onwards) and the Monitor Polski (1930 onwards) as published, from its HTML text where the Sejm gives one, else its PDF |
+
+Left out: scanned PDFs without a text layer. Consolidated texts are acts of their own (obwieszczenia), not versions of the act, and Polish court decisions are not held. The other countries are on the [sources](/sources/) page and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

@@ -1,0 +1,124 @@
+---
+title: "Retsinformation API for AI agents and developers"
+description: "Danish legislation from Retsinformation, court decisions from Domsdatabasen and the boards of appeal as JSON, article by article. REST API and MCP server."
+sidebar:
+  label: "Denmark (Retsinformation)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+Danish acts, consolidated acts and executive orders from Retsinformation, the authorities' circulars and guidance, the decisions of the Danish courts and of the boards of appeal, served over a REST API and an MCP server.
+
+## The official source
+
+[Retsinformation](https://www.retsinformation.dk) is the official database of Danish law. It holds what is published in Lovtidende A, B and C (acts, consolidated acts, executive orders, treaties) and in Ministerialtidende (circulars, guidance, administrative decisions), current and historic. Each document has an ELI and a short name such as `LBK nr 1002 af 24/08/2017`. The decisions the courts publish are in Domsdatabasen, run by Domstolsstyrelsen, and the rulings of the boards of appeal are on the decision portals of Nævnenes Hus.
+
+## Using it directly
+
+The data is open, and the work is in putting it together:
+
+- **Versions.** A consolidated act (LBK) replaces the one before it as a new document. To know which text was in force on a day you find the right LBK among them.
+- **Names.** A law is known by its popular title ("Funktionærloven") and cited by its number; matching the two is left to you.
+- **Several publishers.** Legislation, court decisions and board rulings come from different sites, each with its own format; the older board rulings are PDFs.
+- **Citations.** References between acts and from decisions to acts are written as text.
+
+## The same data from Pandex
+
+Pandex reads these sources every night and serves each document split into its articles, with its ELI, its number and its popular title. You ask by ELI, by short name, by popular title, or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "Funktionærloven", "element": "2b", "history": true}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "Funktionærloven", "element": "2b", "history": True},
+)
+doc = r.json()
+print(doc["title"])
+print(doc["elements"][0]["text"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "Funktionærloven", "element": "2b"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "id": "dk.retsinformation:lta/2017/1002",
+  "title": "Bekendtgørelse af lov om retsforholdet mellem arbejdsgivere og funktionærer",
+  "doc_type": "Lovbekendtgørelse",
+  "issuer": "Beskæftigelses- og Ligestillingsministeriet",
+  "date": "2017-08-24",
+  "in_force_from": "2017-08-30",
+  "url": "https://retsinformation.dk/eli/lta/2017/1002",
+  "identifiers": ["accn=A20170100229", "eli=eli/lta/2017/1002", "nr:dk=LBK nr 1002 af 24/08/2017"],
+  "elements": [
+    {
+      "element": "art_2b",
+      "label": "article 2b",
+      "valid_from": "2017-08-30",
+      "valid_to": null,
+      "text": "Såfremt opsigelse af en funktionær, som har været uafbrudt beskæftiget i den pågældende virksomhed i mindst 1 år før opsigelsen, ikke kan anses for rimeligt begrundet ..."
+    }
+  ],
+  "note": "Shown: the one cited most. Other texts carry the same name and are not this one: dk.retsinformation:lta/2009/81; dk.retsinformation:lta/2005/68; ..."
+}
+```
+
+The `note` lists the earlier consolidations of the same act, each a document of its own; pass one of those ids to read it. To search the court decisions:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "funktionærloven opsigelse", "source": "dk.domsdatabasen", "limit": 2}'
+```
+
+Each hit is a passage with its document id, its court and case number as title (`Dom, Højesteret, BS-18339/2023-HJR: ...`), its date and the address of the case in Domsdatabasen.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `dk.retsinformation` | 67,057 | Acts, consolidated acts, executive orders, royal decrees and treaties of Lovtidende A, B and C, in force and historic, 1665 to today |
+| `dk.retsinformation_authorities` | 82,083 | Circulars, letters, guidance and published administrative decisions of Ministerialtidende, and the Ombudsman's reports |
+| `dk.domsdatabasen` | 10,869 | The decisions the courts publish in Domsdatabasen, from Højesteret to the district courts (few from before 2022) |
+| `dk.naevneneshus` | 54,084 | The rulings of the fourteen decision portals of Nævnenes Hus |
+
+The same API holds the law of [Sweden](/sources/sweden/), [Finland](/sources/finlex/) and countries beyond Europe; see the [other sources](/sources/) and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

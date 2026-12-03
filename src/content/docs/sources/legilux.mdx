@@ -1,0 +1,129 @@
+---
+title: "Legilux API for AI agents and developers"
+description: "Luxembourg legislation from Legilux with its consolidated versions, plus Cour de cassation, Cour administrative and CSSF texts, as JSON. REST API and MCP server."
+sidebar:
+  label: "Legilux (Luxembourg)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+Luxembourg legislation in force from Legilux, each act with its official consolidated versions, served article by article over a REST API and an MCP server, together with the case law of the Luxembourg courts and the CSSF's texts.
+
+## The official source
+
+[Legilux](https://legilux.public.lu) is the official legal portal of the Grand Duchy, publishing the Journal officiel (Mémorial A) and the consolidated texts of national law: the Constitution, laws, grand-ducal, ministerial and government regulations, and the codes. Every act has an ELI (`eli/etat/leg/loi/2006/07/31/n2` introduced the Code du travail), each official consolidation an address of its own (`/consolide/YYYYMMDD`, or `/code/travail/20201101` for a code), and the texts are available as Akoma Ntoso XML and as linked data.
+
+## Using it directly
+
+The data is open. What takes work:
+
+- **Versions.** The act as published and each official consolidation are separate texts. Reading an article as it stood on a day means picking the consolidation in force then.
+- **Codes.** A code such as the Code du travail is consolidated under its own ELI, apart from the law that introduced it.
+- **Old texts.** Many older acts exist only inside the PDF of a whole Mémorial issue.
+- **Case law.** Decisions are published elsewhere: the Cour de cassation's on data.public.lu as yearly archives of PDFs, the Cour administrative's on ja.public.lu.
+
+## The same data from Pandex
+
+Pandex reads Legilux and the courts' publications every night and serves each article with the period of its wording and the periods of all its versions. You ask by ELI or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "lu.legilux:eli/etat/leg/loi/2006/07/31/n2", "element": "L. 124-10", "history": true}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "lu.legilux:eli/etat/leg/loi/2006/07/31/n2", "element": "L. 124-10", "history": True},
+)
+doc = r.json()
+art = doc["elements"][0]
+print(art["label"], art["valid_from"])
+print(art["text"][:300])
+print(doc["history"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "lu.legilux:eli/etat/leg/loi/2006/07/31/n2", "element": "L. 124-10"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text and identifiers shortened):
+
+```json
+{
+  "id": "lu.legilux:eli/etat/leg/loi/2006/07/31/n2",
+  "title": "Loi du 31 juillet 2006 portant introduction d’un Code du Travail.",
+  "doc_type": "act",
+  "date": "2006-07-31",
+  "url": "http://data.legilux.public.lu/eli/etat/leg/loi/2006/07/31/n2/jo/fr",
+  "identifiers": ["eli=eli/etat/leg/code/travail", "uri=http://data.legilux.public.lu/eli/etat/leg/code/travail/20201101", "..."],
+  "versions": 30,
+  "cited_by": 744,
+  "elements": [
+    {
+      "element": "art_l._124-10",
+      "label": "article L. 124-10",
+      "path": "PREMIER Relations individuelles et collectives du travail › II Contrat de travail › IV Résiliation du contrat de travail › 2 Résiliation pour motif grave › article L. 124-10",
+      "valid_from": "2024-08-04",
+      "valid_to": null,
+      "text": "(1) Chacune des parties peut résilier le contrat de travail sans préavis ou avant l’expiration du terme, pour un ou plusieurs motifs graves ..."
+    }
+  ],
+  "history": [["2020-11-01", "2022-12-08"], ["2022-12-08", "2023-02-01"], ["2023-02-01", "2024-08-04"], ["2024-08-04", null]],
+  "history_wording": [null, "changed", "changed", "changed"]
+}
+```
+
+To find the decisions on it, search the Luxembourg case law:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "licenciement pour motif grave", "jurisdiction": "lu", "kind": "decision", "limit": 3}'
+```
+
+The first hit is a paragraph of judgment n° 112/2024 of the Cour de cassation of 4 July 2024 (`lu.cass:20240704/CAS-2023-00158`) quoting article L. 124-10 (3), with the address of its pseudonymised PDF.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `lu.legilux` | 32,192 | National acts in force published in the Mémorial A / Journal officiel série A: the Constitution, laws, grand-ducal, ministerial and government regulations, conventions; the act as published and each official consolidated version |
+| `lu.cass` | 2,472 | Pseudonymised judgments of the Cour de cassation from the open data of the Administration judiciaire, 1971 onwards, complete from about 2014 |
+| `lu.ca` | 7,589 | Judgments of the Cour administrative, from ja.public.lu and Legilux |
+| `lu.cc` | 161 | Judgments of the Cour constitutionnelle published in the Mémorial A, 2009 onwards |
+| `lu.cssf` | 546 | The CSSF's circulars, CSSF regulations and other texts of its national regulatory framework |
+
+Left out: the Mémorial B, communal regulations, acts no longer in force, acts that exist only inside the PDF of a whole Mémorial issue, and the Tribunal administratif. EU law is in [EUR-Lex](/sources/eur-lex/); neighbours are [Belgium](/sources/belgium/) and [Légifrance](/sources/legifrance/); all countries under [sources](/sources/).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

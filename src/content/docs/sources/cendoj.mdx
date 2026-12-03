@@ -1,0 +1,132 @@
+---
+title: "CENDOJ API for AI agents and developers"
+description: "Spanish Tribunal Supremo decisions from CENDOJ and Tribunal Constitucional decisions as JSON: by ECLI or Roj, split into their parts. REST API and MCP server."
+sidebar:
+  label: "CENDOJ (Spanish case law)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+The decisions of the Spanish Tribunal Supremo, from CENDOJ, and of the Tribunal Constitucional, served by ECLI and split into their parts (antecedentes, fundamentos de derecho, fallo), over a REST API and an MCP server.
+
+## The official source
+
+[CENDOJ](https://www.poderjudicial.es/search/) is the Centro de Documentación Judicial of the Consejo General del Poder Judicial. Its search holds the decisions of the Spanish courts, each with an ECLI, a Roj (`STS 1916/2013`) and an Id Cendoj, and each as a PDF. The Tribunal Constitucional publishes its own decisions in its jurisprudence database, [hj.tribunalconstitucional.es](https://hj.tribunalconstitucional.es).
+
+## Using it directly
+
+The decisions are public; using them in software takes some work:
+
+- **Access.** CENDOJ is built as a search for people. Collecting decisions in bulk means working through its search and result pages.
+- **Format.** The text of a decision is in its PDF. Separating the header, the antecedentes, the hechos probados, the fundamentos de derecho, the fallo and the votos particulares is left to you.
+- **Identifiers.** A decision has an ECLI, a Roj, an Id Cendoj and a case (recurso) number; citations in other decisions use any of them, or the number and date of the sentencia.
+- **Two sites.** Constitutional case law sits in a separate database with its own format.
+
+## The same data from Pandex
+
+Pandex serves both courts through one API, updated nightly. Each decision comes split into its parts, with its chamber, ponente, identifiers and the address of the official copy. You ask by ECLI or Roj, or search by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "cláusula suelo transparencia", "source": "es.ts", "limit": 3}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/search",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"query": "cláusula suelo transparencia", "source": "es.ts", "limit": 3},
+)
+for hit in r.json()["hits"]:
+    print(hit["id"], hit["date"], hit["path"])
+    print(hit["text"][:200])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `search` with the same arguments: `{"query": "cláusula suelo transparencia", "source": "es.ts"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "hits": [
+    {
+      "id": "es.ts:ECLI:ES:TS:2017:788",
+      "element": "sec_fd.p_2",
+      "kind": "decision",
+      "title": "Sentencia 171/2017 del Tribunal Supremo, Sala de lo Civil, de 9 de marzo de 2017 (STS 788/2017)",
+      "path": "FD FUNDAMENTOS DE DERECHO › para SEGUNDO",
+      "doc_type": "Sentencia",
+      "issuer": "Tribunal Supremo, Sala de lo Civil, Sección 991",
+      "date": "2017-03-09",
+      "url": "https://www.poderjudicial.es/search/AN/openDocument/53570f355fdb73da/20170313",
+      "text": "alterar los hechos probados de los que parte, que muestran claramente que el prestatario conocía la existencia y el alcance de la cláusula suelo litigiosa ..."
+    }
+  ],
+  "total": 4304
+}
+```
+
+Each hit is the paragraph that matched, with the part of the decision it stands in. To read a whole decision, pass its ECLI to `/v1/document`:
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "ECLI:ES:TS:2013:1916"}'
+```
+
+```json
+{
+  "id": "es.ts:ECLI:ES:TS:2013:1916",
+  "title": "Sentencia 241/2013 del Tribunal Supremo, Sala de lo Civil, de 9 de mayo de 2013 (STS 1916/2013)",
+  "issuer": "Tribunal Supremo, Sala de lo Civil, Sección 991",
+  "date": "2013-05-09",
+  "identifiers": ["case:es=485/2012", "cendoj=28079119912013100009", "ecli=ECLI:ES:TS:2013:1916", "roj=STS 1916/2013"],
+  "cited_by": 14,
+  "next": "sec_ah.p_1"
+}
+```
+
+Long decisions come in pieces; `next` says where to continue. Use `"source": "es.ts,es.tc"` to search both courts, or `"court": "Sala de lo Social"` to narrow to one chamber.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `es.ts` | 1,060,273 | Every decision of the Tribunal Supremo that CENDOJ's search holds, of all five chambers and its special chamber: sentencias, autos and acuerdos with an ECLI from 1979, and its historic collection from 1852 to 1978 |
+| `es.tc` | 28,800 | Every decision in the Tribunal Constitucional's database: sentencias, the autos it publishes and its declarations, from 1981 |
+| `es.boe_consolidada` | 12,504 | Spanish consolidated legislation, see [BOE](/sources/boe/) |
+
+Left out: the summaries and indexes CENDOJ shows beside a decision, the decisions of the lower courts, and the English and French translations of some Constitutional Court decisions. Other countries are under [sources](/sources/).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

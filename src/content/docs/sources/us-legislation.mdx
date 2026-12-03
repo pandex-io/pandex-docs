@@ -1,0 +1,134 @@
+---
+title: "US Code, eCFR and Federal Register API for AI agents and developers"
+description: "The United States Code, the eCFR, the Federal Register and public laws as JSON, section by section, from OLRC and GovInfo. REST API and MCP server for agents."
+sidebar:
+  label: "US Code, eCFR, Federal Register"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+The United States Code, the Code of Federal Regulations, the Federal Register and the public laws as enacted, read from the Office of the Law Revision Counsel and GovInfo and served section by section over a REST API and an MCP server.
+
+## The official source
+
+The [Office of the Law Revision Counsel](https://uscode.house.gov) of the House of Representatives publishes the United States Code in release points, as USLM XML among other formats. [GovInfo](https://www.govinfo.gov), run by the Government Publishing Office, publishes the eCFR (the Code of Federal Regulations as currently amended), the daily Federal Register and the slip laws, with bulk XML downloads. All of it is in the public domain.
+
+## Using it directly
+
+The data is open, and the work is in putting it together:
+
+- **Several collections, several schemas.** The Code, the eCFR, the Federal Register and the public laws come from different places in different XML formats; each needs a parser of its own.
+- **Large files.** A title of the Code or of the CFR is one file, some of them very large; finding one section means loading and walking the whole title.
+- **Updates.** New release points of the Code, daily changes to the eCFR and a new Federal Register issue every business day all have to be fetched and re-read.
+- **Citations.** References such as "42 U.S.C. 1983" or "40 CFR Part 98" are written as text; linking them to the section they point at is left to you.
+
+## The same data from Pandex
+
+Pandex reads these sources every night and serves each title or part split into sections, with its headings and notes. You ask by id and section, or by words. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "us.uscode_olrc:usc42", "element": "1983"}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "us.uscode_olrc:usc42", "element": "1983"},
+)
+section = r.json()["elements"][0]
+print(section["label"])
+print(section["text"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "us.uscode_olrc:usc42", "element": "1983"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "id": "us.uscode_olrc:usc42",
+  "title": "Title 42— THE PUBLIC HEALTH AND WELFARE",
+  "doc_type": "code",
+  "date": "2026-11-27",
+  "identifiers": ["uslm=/us/usc/t42"],
+  "elements": [
+    {
+      "element": "art_1983",
+      "label": "1983 Civil action for deprivation of rights",
+      "path": "42 THE PUBLIC HEALTH AND WELFARE › 21 CIVIL RIGHTS › I GENERALLY › 1983 Civil action for deprivation of rights",
+      "text": "Every person who, under color of any statute, ordinance, regulation, custom, or usage, of any State or Territory or the District of Columbia, subjects, or causes to be subjected, any citizen of the United States ..."
+    }
+  ]
+}
+```
+
+The text ends with the section's source credit and notes. To search the CFR:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "greenhouse gas reporting", "source": "us.ecfr", "limit": 3}'
+```
+
+```json
+{
+  "id": "us.ecfr:40/98",
+  "element": "p_u1",
+  "title": "40 CFR Part 98",
+  "doc_type": "regulation",
+  "date": "2026-11-30",
+  "url": "https://www.ecfr.gov/current/title-40/part-98",
+  "status": "in_force",
+  "text": "PART 98—MANDATORY GREENHOUSE GAS REPORTING"
+}
+```
+
+Read a whole part with `{"id": "us.ecfr:40/98"}`; long parts come in pieces, with `next` to read on.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `us.uscode_olrc` | 58 | Every title of the United States Code and its appendices, current release point, with the notes of each section |
+| `us.ecfr` | 8,218 | Every part of every title of the CFR as the eCFR holds it, current text |
+| `us.federalregister` | 161,190 | Rules, proposed rules and presidential documents of the Federal Register, from January 2000 |
+| `us.plaw` | 2,199 | Public and private laws as enacted, from the 113th Congress (2013) on |
+| `us-co.crs` | 47 | Colorado Revised Statutes and the state constitution, editions 2024 to 2026 |
+| `us-co.ccr` | 1,156 | Code of Colorado Regulations, current version of each rule |
+
+These are current texts: earlier release points of the Code and earlier eCFR texts are not held. Left out of the Federal Register: notices. US court opinions are on [US case law](/sources/us-case-law/); the other countries are on the [sources](/sources/) page and the [coverage](https://www.pandex.io/coverage).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

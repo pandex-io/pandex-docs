@@ -1,0 +1,125 @@
+---
+title: "wetten.overheid.nl API for AI agents and developers"
+description: "Dutch legislation from wetten.overheid.nl (Basiswettenbestand) as JSON: every consolidated version since about 2002, articles by number. REST API and MCP server."
+sidebar:
+  label: "wetten.overheid.nl (NL law)"
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+
+Dutch national legislation from the Basiswettenbestand, the collection behind wetten.overheid.nl, served article by article with every consolidated version and its dates, over a REST API and an MCP server.
+
+## The official source
+
+[wetten.overheid.nl](https://wetten.overheid.nl) publishes the consolidated texts of Dutch national regulations: wetten, AMvB's, ministeriële regelingen, beleidsregels, treaties and more. It is run by KOOP for the Dutch government. Every regulation has a BWB id (`BWBR0005290` is Book 7 of the Civil Code), and each consolidated text of it (a *toestand*) is a separate file with the day it took effect.
+
+## Using it directly
+
+The collection is open data, published as XML. To build on it you take care of:
+
+- **Versions.** Every toestand is a whole regulation. To read an article as it stood on a day, you find the toestand in force that day and the article inside it.
+- **Names.** People cite "art. 7:668a BW" or "Awb", not BWB ids. Mapping abbreviations and citation titles to ids is your job.
+- **Structure.** Books, titles, sections, articles and annexes have to be read out of the XML and kept apart.
+- **References.** Links between articles and to EU acts are marked in the text, but turning them into a graph you can query is left to you.
+
+## The same data from Pandex
+
+Pandex reads the Basiswettenbestand every night. You ask by BWB id, by abbreviation (`BW 7`, `Awb`) or by words, and get the article with its path, the period of its wording and the periods of all its versions. A [free key](https://www.pandex.io/key) takes a minute.
+
+<Tabs>
+<TabItem label="curl">
+
+```bash
+curl -s https://api.pandex.io/v1/document \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"id": "BW 7", "element": "7:668a", "at": "2010-01-01", "history": true}'
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://api.pandex.io/v1/document",
+    headers={"Authorization": f"Bearer {os.environ['PANDEX_KEY']}"},
+    json={"id": "BW 7", "element": "7:668a", "at": "2010-01-01", "history": True},
+)
+doc = r.json()
+art = doc["elements"][0]
+print(art["label"], art["valid_from"], art["valid_to"])
+print(doc["history"])
+```
+
+</TabItem>
+<TabItem label="MCP">
+
+```bash
+claude mcp add --transport http pandex https://api.pandex.io/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+Or in any client's JSON config:
+
+```json
+{ "mcpServers": { "pandex": { "url": "https://api.pandex.io/mcp", "headers": { "Authorization": "Bearer YOUR_KEY" } } } }
+```
+
+The agent then calls `get_document` with the same arguments: `{"id": "BW 7", "element": "7:668a", "at": "2010-01-01"}`.
+
+</TabItem>
+</Tabs>
+
+An excerpt of the answer (text shortened):
+
+```json
+{
+  "id": "nl.bwb:BWBR0005290",
+  "title": "Burgerlijk Wetboek Boek 7",
+  "doc_type": "wet",
+  "issuer": "Veiligheid en Justitie",
+  "url": "https://wetten.overheid.nl/BWBR0005290",
+  "identifiers": ["abbr:nl=BW", "abbr:nl=BW Boek 7", "abbr:nl=BW7", "bwb=BWBR0005290"],
+  "versions": 134,
+  "cited_by": 4953,
+  "elements": [
+    {
+      "element": "art_668a",
+      "label": "article 668a",
+      "path": "Boek 7 Bijzondere overeenkomsten › Titel 10 Arbeidsovereenkomst › Afdeling 9 Einde van de arbeidsovereenkomst › article 668a",
+      "valid_from": "2002-04-01",
+      "valid_to": "2010-07-09",
+      "text": "1 Vanaf de dag dat tussen dezelfde partijen:\na. arbeidsovereenkomsten voor bepaalde tijd elkaar met tussenpozen van niet meer dan drie maanden hebben opgevolgd ..."
+    }
+  ],
+  "history": [["2002-04-01", "2010-07-09"], ["2010-07-09", "2012-01-01"], ["2012-01-01", "2015-07-01"], ["2015-07-01", "2016-01-01"], ["2016-01-01", "2016-07-01"], ["2016-07-01", "2020-01-01"], ["2020-01-01", null]],
+  "history_wording": [null, "changed", "changed", "changed", "changed", "changed", "changed"]
+}
+```
+
+The wording shown is the one in force on 1 January 2010; `history` gives the seven periods of the article, and `history_wording` says each change altered its words. Leave out `at` for today's text. To search instead:
+
+```bash
+curl -s https://api.pandex.io/v1/search \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "content-type: application/json" \
+  -d '{"query": "opzegging huur woonruimte", "source": "nl.bwb", "limit": 3}'
+```
+
+Each hit is an article with its regulation, path, the period of its wording, whether it is in force, and the wetten.overheid.nl address. Write the query in Dutch: the texts are in Dutch.
+
+## What is covered
+
+As listed by [`GET /v1/sources`](/api/operations/list_sources/) on 3 December 2026:
+
+| Source | Documents | What it holds |
+| --- | --- | --- |
+| `nl.bwb` | 46,922 | Every regulation in the Basiswettenbestand, in force and expired: wetten, rijkswetten, AMvB's, KB's, ministeriële regelingen, zbo and pbo regelingen, beleidsregels, circulaires, the BES variants and the treaties, each with every consolidated version (history from about 2002) |
+| `nl.rechtspraak` | 980,542 | The decisions of every Dutch court, see [rechtspraak.nl](/sources/rechtspraak/) |
+
+Left out of `nl.bwb`: the rest of the register entry (unofficial titles, history) and 211 expired regulations of which no consolidated text is still shown. EU law that applies in the Netherlands is in [EUR-Lex](/sources/eur-lex/); for other countries see the [other sources](/sources/).
+
+## Get started
+
+[Get a free key](https://www.pandex.io/key) (50 requests a day), connect the [MCP server](/mcp/connect) or call the [HTTP API](/api-reference/introduction/). Paid plans are on the [pricing page](https://www.pandex.io/#pricing).

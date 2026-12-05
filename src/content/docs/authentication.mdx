@@ -79,7 +79,19 @@ The last form is for clients that take an address and nothing else.
 | Developer | 5,000 | 60 |
 | Production | 50,000 | 300 |
 
-A day ends at midnight UTC. Over the limit the API answers `429` with when to ask again; over MCP the model reads the same message. Paid plans: [pricing](https://www.pandex.io/#pricing).
+A day ends at midnight UTC. Over the limit the API answers `429` with when to ask again; over MCP the model reads the same message. Each call of a tool counts, also in a JSON-RPC batch. Requests answered `400`, `404` or `503` are not counted. Paid plans: [pricing](https://www.pandex.io/#pricing).
+
+Every answer says what the key may still ask:
+
+| Header | What |
+|---|---|
+| `X-RateLimit-Limit` | Requests a minute. |
+| `X-RateLimit-Remaining` | Left this minute. |
+| `X-RateLimit-Reset` | Seconds until the minute starts again. |
+| `X-RateLimit-Limit-Day` | Requests a day. |
+| `X-RateLimit-Remaining-Day` | Left today. |
+
+`GET /v1/usage` gives the calls of today and the last seven days; it is not counted.
 
 <Aside type="caution">
 Call the API from a server. A request from a web page on another site is refused (`403`), so a key never has to sit in a browser.

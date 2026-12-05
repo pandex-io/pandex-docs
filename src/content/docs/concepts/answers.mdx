@@ -15,10 +15,10 @@ curl -s "https://api.pandex.io/v1/document?format=text" \
 
 ## Length
 
-An answer is cut to `max_tokens`: 1,500 unless you set it, from 200 to 8,000. A cut answer says how to read on:
+An answer is cut to `max_tokens`, from 200 to 8,000. Unless you set it, it is 1,500, or more when you ask for more results: 300 a passage for `search` (`limit` 20: 6,000) and 100 a line for `get_citations` (`limit` 60: 6,000). A cut answer says so in its `note`, and how to read on:
 
 - `get_document` gives `next`, to pass as `from`.
-- `search` and `get_changes` give the next `offset`.
+- `search`, `get_citations` and `get_changes` give the next `offset` (`next_offset`).
 
 ## What every passage carries
 

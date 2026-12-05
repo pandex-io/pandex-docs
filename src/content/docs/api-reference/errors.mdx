@@ -11,9 +11,15 @@ An error is a status and a sentence:
 
 | Status | When |
 |---|---|
-| `400` | An argument is missing or wrong, or no text was found for an id. The message says what to pass instead. |
+| `400` | An argument is missing, not known (a name written wrong, such as `jurisdictions`), or out of its range: a number that is not one, a `limit` past its most. The message says what to pass instead. |
 | `401` | The key is not known or was switched off. |
 | `403` | The request came from a page in a browser on another site. Call the API from a server. |
-| `429` | The limit of the key, or of the address without one, is reached. The message says when to ask again. |
+| `404` | No document is held for the id, or the document has no such element. |
+| `429` | The limit of the key, or of the address without one, is reached. The message says when to ask again (also in `Retry-After`, in seconds). |
+| `503` | The server is too busy, or the request ran longer than 20 seconds. Ask again after `Retry-After` seconds. |
 
-Over MCP the same messages come back as the tool's answer, so the model can read them and try again.
+`400`, `404` and `503` are not counted against the limits of the key.
+
+A `max_tokens` outside 200 to 8,000 is no error: the nearest is used, and the answer's `note` says so.
+
+Over MCP the same messages come back as the tool's answer, so the model can read them and try again. A tool that does not exist is a JSON-RPC error (`-32602`), a message that is no request `-32600`.

@@ -11,7 +11,7 @@ An error is a status and a sentence:
 
 | Status | When |
 |---|---|
-| `400` | An argument is missing, not known (a name written wrong, such as `jurisdictions`), or out of its range: a number that is not one, a `limit` past its most. The message says what to pass instead. |
+| `400` | An argument is missing, not known (a name written wrong, such as `jurisdictions`), or not of its kind: a number that is not one or below 0, a `limit` of 0. The message says what to pass instead. A `limit` above its most is taken as the most, and the answer says so in `note`. |
 | `401` | The key is not known or was switched off. |
 | `403` | The request came from a page in a browser on another site. Call the API from a server. |
 | `404` | No document is held for the id, or the document has no such element. |
